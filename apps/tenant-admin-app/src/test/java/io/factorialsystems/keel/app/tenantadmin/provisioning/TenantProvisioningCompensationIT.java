@@ -6,8 +6,8 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
 
 import io.factorialsystems.keel.tenant.TenantAdminService;
-import io.factorialsystems.keel.tenant.exceptions.TenantProvisioningException;
 import io.factorialsystems.keel.tenant.command.CreateTenant;
+import io.factorialsystems.keel.tenant.exceptions.TenantProvisioningException;
 import io.factorialsystems.keel.tenant.spi.RealmProvisioner;
 import java.util.Map;
 import org.junit.jupiter.api.Test;

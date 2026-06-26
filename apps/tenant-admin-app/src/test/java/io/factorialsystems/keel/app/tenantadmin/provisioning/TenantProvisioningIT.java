@@ -33,7 +33,8 @@ class TenantProvisioningIT {
 
   @Container
   static final PostgreSQLContainer<?> PG = new PostgreSQLContainer<>("postgres:16-alpine");
-  static private final Logger log = LoggerFactory.getLogger(TenantProvisioningIT.class);
+
+  private static final Logger log = LoggerFactory.getLogger(TenantProvisioningIT.class);
 
   @DynamicPropertySource
   static void datasource(DynamicPropertyRegistry registry) {

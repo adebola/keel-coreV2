@@ -3,12 +3,12 @@ package io.factorialsystems.keel.app.tenantadmin.provisioning;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import io.factorialsystems.keel.tenant.exceptions.IllegalTenantTransitionException;
 import io.factorialsystems.keel.tenant.TenantAdminService;
 import io.factorialsystems.keel.tenant.command.CloseTenant;
 import io.factorialsystems.keel.tenant.command.CreateTenant;
 import io.factorialsystems.keel.tenant.command.ResumeTenant;
 import io.factorialsystems.keel.tenant.command.SuspendTenant;
+import io.factorialsystems.keel.tenant.exceptions.IllegalTenantTransitionException;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.slf4j.Logger;
@@ -32,6 +32,7 @@ class TenantLifecycleIT {
 
   @Container
   static final PostgreSQLContainer<?> PG = new PostgreSQLContainer<>("postgres:16-alpine");
+
   private static final Logger log = LoggerFactory.getLogger(TenantLifecycleIT.class);
 
   @DynamicPropertySource
