@@ -1,0 +1,77 @@
+# Keel local development stack - DEV variant (app + Postgres + Keycloak run on the host).
+#
+#   docker compose -f ops/docker-compose.dev.yml up -d
+#
+# Use this when you run core-financial-app directly on localhost (IDE or
+# `mvn -pl apps/core-financial-app spring-boot:run`) and already have Postgres and
+# Keycloak running locally for other apps. Compared to docker-compose.yml this file
+# OMITS: postgres, keycloak, and the core-financial-app container.
+#
+# It brings up only the message bus + telemetry backends. Everything the host-side app
+# needs is published to localhost:
+#   - Redpanda (Kafka)  -> localhost:19092
+#   - OTLP gRPC / HTTP  -> localhost:4317 / 4318
+#   - Grafana UI        -> localhost:3000
+# Point the app at your host Postgres (localhost:5432) and Keycloak via its config.
+#
+# Self-hosted and free. Grafana Cloud is the post-funding migration target; because
+# everything exports OTLP, that move requires no re-instrumentation.
+
+name: keel
+
+services:
+  redpanda:
+    image: docker.redpanda.com/redpandadata/redpanda:v24.2.7
+    command:
+      - redpanda
+      - start
+      - --smp=1
+      - --overprovisioned
+      - --node-id=0
+      - --kafka-addr=PLAINTEXT://0.0.0.0:29092,EXTERNAL://0.0.0.0:19092
+      - --advertise-kafka-addr=PLAINTEXT://redpanda:29092,EXTERNAL://localhost:19092
+    ports: ["19092:19092"]
+    healthcheck:
+      test: ["CMD-SHELL", "rpk cluster health | grep -q 'Healthy:.*true'"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.116.1
+    command: ["--config=/etc/otel/config.yaml"]
+    volumes:
+      - ./otel-collector/config.yaml:/etc/otel/config.yaml:ro
+    ports:
+      - "4317:4317"   # OTLP gRPC
+      - "4318:4318"   # OTLP HTTP
+    depends_on: [tempo, loki, prometheus]
+
+  tempo:
+    image: grafana/tempo:2.6.1
+    command: ["-config.file=/etc/tempo/tempo.yaml"]
+    volumes:
+      - ./tempo/tempo.yaml:/etc/tempo/tempo.yaml:ro
+
+  loki:
+    image: grafana/loki:3.3.2
+    command: ["-config.file=/etc/loki/loki-config.yaml"]
+    volumes:
+      - ./loki/loki-config.yaml:/etc/loki/loki-config.yaml:ro
+
+  prometheus:
+    image: prom/prometheus:v3.1.0
+    command: ["--config.file=/etc/prometheus/prometheus.yml"]
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+
+  grafana:
+    image: grafana/grafana:11.4.0
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: "Admin"
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+    ports: ["3000:3000"]
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+    depends_on: [tempo, loki, prometheus]

@@ -1,0 +1,14 @@
+target/
+*.class
+.idea/
+*.iml
+.DS_Store
+*.log
+.env
+
+# Secrets: never commit plaintext or private keys. Only *.enc.yaml is tracked.
+ops/secrets/secrets.*.yaml
+!ops/secrets/secrets.*.yaml.example
+*.age
+keys.txt
+otel-agent.jar

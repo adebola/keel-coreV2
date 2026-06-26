@@ -1,0 +1,54 @@
+# OTel Collector. The single place telemetry passes through, so PII scrubbing
+# and sampling live here (ADR-aligned NDPA control point). Strip sensitive
+# attributes BEFORE anything lands in Tempo/Loki/Prometheus.
+
+receivers:
+  otlp:
+    protocols:
+      grpc: {endpoint: 0.0.0.0:4317}
+      http: {endpoint: 0.0.0.0:4318}
+
+processors:
+  batch: {}
+  # Allow-list-friendly key redaction + explicit deletes of known PII keys.
+  attributes/scrub:
+    actions:
+      - {key: account_number, action: delete}
+      - {key: nuban,          action: delete}
+      - {key: bvn,            action: delete}
+      - {key: nin,            action: delete}
+      - {key: customer_name,  action: delete}
+      - {key: full_name,      action: delete}
+      - {key: email,          action: delete}
+      - {key: phone,          action: delete}
+      - {key: dob,            action: delete}
+  # Safe, useful, low-cardinality attributes are kept (tenant_id, idempotency_key).
+  redaction:
+    allow_all_keys: true
+    blocked_values:
+      - "\\b\\d{10,11}\\b"   # bare 10-11 digit strings (NUBAN/BVN/NIN shaped)
+    summary: silent
+
+exporters:
+  otlp/tempo:
+    endpoint: tempo:4317
+    tls: {insecure: true}
+  otlphttp/loki:
+    endpoint: http://loki:3100/otlp
+  prometheus:
+    endpoint: 0.0.0.0:8889
+
+service:
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [attributes/scrub, redaction, batch]
+      exporters: [otlp/tempo]
+    logs:
+      receivers: [otlp]
+      processors: [attributes/scrub, redaction, batch]
+      exporters: [otlphttp/loki]
+    metrics:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [prometheus]

@@ -1,0 +1,16 @@
+spring:
+  application:
+    name: core-financial-app
+  datasource:
+    url: ${KEEL_DB_URL:jdbc:postgresql://localhost:5432/keel}
+    username: ${KEEL_DB_USER:keel_app}          # least-privilege role: no DDL
+    password: ${KEEL_DB_PASSWORD:keel}
+  flyway:
+    enabled: false                              # data plane NEVER issues DDL (ADR-0003/0010)
+  # No single issuer-uri: realm-per-tenant tokens are resolved against the registry.
+mybatis:
+  type-handlers-package: io.factorialsystems.keel.persistence
+  configuration:
+    map-underscore-to-camel-case: true
+server:
+  port: 8080

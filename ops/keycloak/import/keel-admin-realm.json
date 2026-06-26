@@ -1,0 +1,171 @@
+{
+  "realm": "keel-admin",
+  "displayName": "Keel Platform Admin",
+  "enabled": true,
+  "sslRequired": "external",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "resetPasswordAllowed": true,
+  "editUsernameAllowed": false,
+  "bruteForceProtected": true,
+  "passwordPolicy": "length(12) and notUsername and notEmail",
+  "accessTokenLifespan": 300,
+  "ssoSessionIdleTimeout": 1800,
+  "ssoSessionMaxLifespan": 36000,
+  "revokeRefreshToken": true,
+  "roles": {
+    "realm": [
+      {
+        "name": "platform-super-admin",
+        "description": "Full platform control: tenant lifecycle, operator management, destructive ops.",
+        "composite": true,
+        "composites": {
+          "realm": [
+            "tenant-provisioning-operator",
+            "compliance-officer",
+            "support-readonly"
+          ]
+        }
+      },
+      {
+        "name": "tenant-provisioning-operator",
+        "description": "Create, suspend and close tenants; run provisioning. No operator management."
+      },
+      {
+        "name": "compliance-officer",
+        "description": "Cross-tenant compliance and audit read access; regulatory artefacts. No provisioning."
+      },
+      {
+        "name": "support-readonly",
+        "description": "Read-only tenant status and lookups for support. No mutations."
+      }
+    ]
+  },
+  "clientScopes": [
+    {
+      "name": "tenant:read",
+      "description": "Read tenant registry and status.",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "false"
+      }
+    },
+    {
+      "name": "tenant:provision",
+      "description": "Provision and configure tenants.",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "false"
+      }
+    },
+    {
+      "name": "tenant:suspend",
+      "description": "Suspend or close tenants.",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "false"
+      }
+    },
+    {
+      "name": "compliance:read",
+      "description": "Read cross-tenant compliance and audit views.",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "false"
+      }
+    },
+    {
+      "name": "operator:manage",
+      "description": "Manage platform operators and their roles.",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "false"
+      }
+    }
+  ],
+  "clients": [
+    {
+      "clientId": "tenant-admin-app",
+      "name": "Keel Tenant Admin Console",
+      "description": "Control-plane operator console / API client.",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "frontchannelLogout": true,
+      "rootUrl": "http://localhost:8081",
+      "baseUrl": "http://localhost:8081",
+      "redirectUris": [
+        "http://localhost:8081/login/oauth2/code/keycloak",
+        "http://localhost:8081/*",
+        "http://localhost:5173/*",
+        "http://localhost:3000/*"
+      ],
+      "webOrigins": [
+        "+"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "+",
+        "access.token.lifespan": "300"
+      },
+      "defaultClientScopes": [
+        "web-origins",
+        "profile",
+        "email",
+        "roles"
+      ],
+      "optionalClientScopes": [
+        "offline_access",
+        "address",
+        "phone",
+        "tenant:read",
+        "tenant:provision",
+        "tenant:suspend",
+        "compliance:read",
+        "operator:manage"
+      ],
+      "protocolMappers": [
+        {
+          "name": "audience-tenant-admin-app",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.client.audience": "tenant-admin-app",
+            "id.token.claim": "false",
+            "access.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "platform-admin",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "admin@keel.local",
+      "firstName": "Platform",
+      "lastName": "Admin",
+      "credentials": [
+        {
+          "type": "password",
+          "value": "change-me-now-please",
+          "temporary": true
+        }
+      ],
+      "realmRoles": [
+        "platform-super-admin"
+      ]
+    }
+  ]
+}

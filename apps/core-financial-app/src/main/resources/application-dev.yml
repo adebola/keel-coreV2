@@ -1,0 +1,51 @@
+# Dev profile for running core-financial-app on the HOST (IDE or spring-boot:run),
+# against host Postgres + host Keycloak and the dockerised bus/telemetry stack from
+# ops/docker-compose.dev.yml.
+#
+# Activate it:
+#   mvn -pl apps/core-financial-app spring-boot:run -Dspring-boot.run.profiles=dev
+#   # or: SPRING_PROFILES_ACTIVE=dev  (env)  /  --spring.profiles.active=dev (arg)
+#
+# Bring the infra up first:
+#   docker compose -f ops/docker-compose.dev.yml up -d
+#
+# Only the keys that differ from application.yml are set here; everything else is inherited.
+
+spring:
+  # Host Postgres (the one you already run for other apps). Override any of these with the
+  # KEEL_DB_* env vars. The data plane expects a least-privilege role with NO DDL rights.
+  # One-time setup on your local Postgres (as a superuser):
+  #   CREATE ROLE keel_app LOGIN PASSWORD 'keel';
+  #   CREATE DATABASE keel OWNER keel_app;
+  # Tenant schemas are provisioned by tenant-admin-app (control plane), not this app.
+  datasource:
+    url: ${KEEL_DB_URL:jdbc:postgresql://localhost:5432/keel}
+    username: ${KEEL_DB_USER:keel_app}
+    password: ${KEEL_DB_PASSWORD:keel}
+
+  # Auth stays realm-per-tenant: issuers are resolved per request against catalog.tenant
+  # (CatalogTenantRegistry), so there is no single issuer-uri here. Point your host Keycloak's
+  # per-tenant realm issuer_uri values into the catalog.tenant rows. The docker-compose.yml
+  # mapped Keycloak to http://localhost:8088 - match that base when registering realms.
+
+# Telemetry + bus run in docker-compose.dev.yml and publish to localhost:
+#   - OTLP gRPC  -> localhost:4317   (OTEL_EXPORTER_OTLP_ENDPOINT)
+#   - Redpanda   -> localhost:19092
+#
+# Tracing/metrics/logs are produced by the OpenTelemetry Java AGENT (see the app Dockerfile),
+# not Spring properties. To get the same auto-instrumentation on a host run, attach the agent:
+#   export JAVA_TOOL_OPTIONS="-javaagent:/path/to/opentelemetry-javaagent.jar"
+#   export OTEL_SERVICE_NAME=core-financial-app
+#   export OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4317
+#   export OTEL_LOGS_EXPORTER=otlp
+# Without the agent the app still runs; it just won't export traces/logs to the stack.
+#
+# When the outbox relay lands it will publish to Redpanda at localhost:19092.
+
+# Dev-friendly logging: readable console output and visible SQL/mapper activity.
+logging:
+  level:
+    io.factorialsystems.keel: DEBUG
+    org.springframework.security: INFO
+    org.mybatis: DEBUG
+    org.springframework.jdbc.core: DEBUG
