@@ -25,5 +25,4 @@ public class KeycloakAdminProperties {
 
   /** Client secret for {@link #clientId}; from env/sops, never logged. */
   private String clientSecret = "";
-
 }

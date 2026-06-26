@@ -1,6 +1,9 @@
 spring:
   application:
     name: tenant-admin-app
+  mvc:
+    problemdetails:
+      enabled: true   # RFC 7807 application/problem+json for framework errors (ADR-0006)
   datasource:
     # currentSchema=catalog pins search_path so MyBatis mappers use unqualified table names.
     # (Per-tenant schema migrations set their own search_path inside FlywaySchemaMigrator.)

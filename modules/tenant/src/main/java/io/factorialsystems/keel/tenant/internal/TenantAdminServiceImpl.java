@@ -1,12 +1,17 @@
 package io.factorialsystems.keel.tenant.internal;
 
+import io.factorialsystems.keel.api.PageResponse;
 import io.factorialsystems.keel.idempotency.IdempotencyKey;
 import io.factorialsystems.keel.idempotency.IdempotencyStore;
+import io.factorialsystems.keel.tenant.Tenant;
 import io.factorialsystems.keel.tenant.TenantAdminService;
 import io.factorialsystems.keel.tenant.command.CloseTenant;
 import io.factorialsystems.keel.tenant.command.CreateTenant;
 import io.factorialsystems.keel.tenant.command.ResumeTenant;
 import io.factorialsystems.keel.tenant.command.SuspendTenant;
+import io.factorialsystems.keel.tenant.internal.persistence.TenantMapper;
+import io.factorialsystems.keel.tenant.internal.persistence.TenantRow;
+import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
@@ -14,18 +19,23 @@ import org.springframework.stereotype.Service;
 
 @Service
 class TenantAdminServiceImpl implements TenantAdminService {
-
   private static final String DONE = "OK";
+  private static final int MAX_PAGE = 100;
 
   private final TenantProvisioner provisioner;
   private final TenantLifecycle lifecycle;
   private final IdempotencyStore idempotency;
+  private final TenantMapper tenants;
 
   TenantAdminServiceImpl(
-      TenantProvisioner provisioner, TenantLifecycle lifecycle, IdempotencyStore idempotency) {
+      TenantProvisioner provisioner,
+      TenantLifecycle lifecycle,
+      IdempotencyStore idempotency,
+      TenantMapper tenants) {
     this.provisioner = provisioner;
     this.lifecycle = lifecycle;
     this.idempotency = idempotency;
+    this.tenants = tenants;
   }
 
   @Override
@@ -65,6 +75,27 @@ class TenantAdminServiceImpl implements TenantAdminService {
         command.idempotencyKey(),
         hash(command.tenantId(), "close"),
         () -> lifecycle.close(command.tenantId(), command.reason()));
+  }
+
+  @Override
+  public Optional<Tenant> find(UUID tenantId) {
+    return Optional.ofNullable(tenants.findById(tenantId)).map(TenantAdminServiceImpl::toTenant);
+  }
+
+  @Override
+  public PageResponse<Tenant> list(UUID cursor, int limit) {
+    int pageSize = Math.clamp(limit, 1, MAX_PAGE);
+    // Fetch one extra row to know whether a further page exists without a second query.
+    List<TenantRow> rows = tenants.list(cursor, pageSize + 1);
+    boolean hasMore = rows.size() > pageSize;
+    List<Tenant> items =
+        rows.stream().limit(pageSize).map(TenantAdminServiceImpl::toTenant).toList();
+    String nextCursor = hasMore ? items.get(items.size() - 1).tenantId().toString() : null;
+    return new PageResponse<>(items, nextCursor, hasMore);
+  }
+
+  private static Tenant toTenant(TenantRow row) {
+    return new Tenant(row.tenantId(), row.name(), row.schemaName(), row.state());
   }
 
   /** Run a void state change once per idempotency key; a replay is a no-op. */

@@ -1,0 +1,174 @@
+package io.factorialsystems.keel.app.tenantadmin.api;
+
+import io.factorialsystems.keel.api.PageResponse;
+import io.factorialsystems.keel.api.RequestIdFilter;
+import io.factorialsystems.keel.app.tenantadmin.security.MfaPolicy;
+import io.factorialsystems.keel.app.tenantadmin.security.MfaRequiredException;
+import io.factorialsystems.keel.tenant.AuditEntry;
+import io.factorialsystems.keel.tenant.AuditTrail;
+import io.factorialsystems.keel.tenant.Tenant;
+import io.factorialsystems.keel.tenant.TenantAdminService;
+import io.factorialsystems.keel.tenant.command.CloseTenant;
+import io.factorialsystems.keel.tenant.command.CreateTenant;
+import io.factorialsystems.keel.tenant.command.ResumeTenant;
+import io.factorialsystems.keel.tenant.command.SuspendTenant;
+import io.factorialsystems.keel.tenant.exceptions.TenantNotFoundException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
+import java.net.URI;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+import org.slf4j.MDC;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * Control-plane tenant API (§8). Reads require {@code support-readonly} + {@code
+ * SCOPE_tenant:read}; state changes require the operator/super-admin role, the matching scope, and
+ * an MFA'd token, carry an {@code Idempotency-Key}, and write an {@code audit_log} row (FR-1.2.6).
+ * Errors are RFC 7807 problem+json (see {@link ApiExceptionHandler}).
+ */
+@RestController
+@RequestMapping("/v1/tenants")
+class TenantController {
+
+  private static final int DEFAULT_LIMIT = 20;
+
+  private final TenantAdminService service;
+  private final AuditTrail audit;
+  private final MfaPolicy mfa;
+
+  TenantController(TenantAdminService service, AuditTrail audit, MfaPolicy mfa) {
+    this.service = service;
+    this.audit = audit;
+    this.mfa = mfa;
+  }
+
+  @PostMapping
+  @PreAuthorize(
+      "hasRole('tenant-provisioning-operator') and hasAuthority('SCOPE_tenant:provision')")
+  ResponseEntity<TenantResponse> create(
+      @AuthenticationPrincipal Jwt jwt,
+      @RequestHeader("Idempotency-Key") String idempotencyKey,
+      @Valid @RequestBody CreateTenantRequest request,
+      HttpServletRequest http) {
+    requireMfa(jwt, null, "tenant.create", http);
+
+    UUID id = service.create(new CreateTenant(idempotencyKey, request.name()));
+    Tenant tenant = service.find(id).orElseThrow(() -> new TenantNotFoundException(id));
+    writeAudit(jwt, id, "tenant.create", "SUCCESS", http, null);
+
+    return ResponseEntity.created(URI.create("/v1/tenants/" + id))
+        .body(TenantResponse.from(tenant));
+  }
+
+  @GetMapping("/{id}")
+  @PreAuthorize("hasRole('support-readonly') and hasAuthority('SCOPE_tenant:read')")
+  TenantResponse get(@PathVariable UUID id) {
+    return service
+        .find(id)
+        .map(TenantResponse::from)
+        .orElseThrow(() -> new TenantNotFoundException(id));
+  }
+
+  @GetMapping
+  @PreAuthorize("hasRole('support-readonly') and hasAuthority('SCOPE_tenant:read')")
+  PageResponse<TenantResponse> list(
+      @RequestParam(required = false) UUID cursor,
+      @RequestParam(defaultValue = "" + DEFAULT_LIMIT) int limit) {
+    PageResponse<Tenant> page = service.list(cursor, limit);
+    return new PageResponse<>(
+        page.items().stream().map(TenantResponse::from).toList(),
+        page.nextCursor(),
+        page.hasMore());
+  }
+
+  @PostMapping("/{id}/suspend")
+  @PreAuthorize("hasRole('tenant-provisioning-operator') and hasAuthority('SCOPE_tenant:suspend')")
+  ResponseEntity<Void> suspend(
+      @AuthenticationPrincipal Jwt jwt,
+      @PathVariable UUID id,
+      @RequestHeader("Idempotency-Key") String idempotencyKey,
+      @RequestBody(required = false) LifecycleRequest request,
+      HttpServletRequest http) {
+    requireMfa(jwt, id, "tenant.suspend", http);
+    service.suspend(new SuspendTenant(idempotencyKey, id, reasonOf(request)));
+    writeAudit(jwt, id, "tenant.suspend", "SUCCESS", http, null);
+    return ResponseEntity.noContent().build();
+  }
+
+  @PostMapping("/{id}/resume")
+  @PreAuthorize("hasRole('tenant-provisioning-operator') and hasAuthority('SCOPE_tenant:suspend')")
+  ResponseEntity<Void> resume(
+      @AuthenticationPrincipal Jwt jwt,
+      @PathVariable UUID id,
+      @RequestHeader("Idempotency-Key") String idempotencyKey,
+      HttpServletRequest http) {
+    requireMfa(jwt, id, "tenant.resume", http);
+    service.resume(new ResumeTenant(idempotencyKey, id));
+    writeAudit(jwt, id, "tenant.resume", "SUCCESS", http, null);
+    return ResponseEntity.noContent().build();
+  }
+
+  @PostMapping("/{id}/close")
+  @PreAuthorize("hasRole('platform-super-admin') and hasAuthority('SCOPE_tenant:suspend')")
+  ResponseEntity<Void> close(
+      @AuthenticationPrincipal Jwt jwt,
+      @PathVariable UUID id,
+      @RequestHeader("Idempotency-Key") String idempotencyKey,
+      @RequestBody(required = false) LifecycleRequest request,
+      HttpServletRequest http) {
+    requireMfa(jwt, id, "tenant.close", http);
+    service.close(new CloseTenant(idempotencyKey, id, reasonOf(request)));
+    writeAudit(jwt, id, "tenant.close", "SUCCESS", http, null);
+    return ResponseEntity.noContent().build();
+  }
+
+  // --- helpers ---------------------------------------------------------------
+
+  private void requireMfa(Jwt jwt, UUID tenantId, String action, HttpServletRequest http) {
+    if (!mfa.satisfiedBy(jwt)) {
+      writeAudit(jwt, tenantId, action, "DENIED_MFA", http, Map.of("reason", "mfa_required"));
+      throw new MfaRequiredException();
+    }
+  }
+
+  private void writeAudit(
+      Jwt jwt,
+      UUID tenantId,
+      String action,
+      String outcome,
+      HttpServletRequest http,
+      Map<String, Object> extra) {
+    Map<String, Object> detail = new HashMap<>();
+    if (extra != null) {
+      detail.putAll(extra);
+    }
+    detail.put("request_id", MDC.get(RequestIdFilter.MDC_KEY));
+    audit.record(
+        new AuditEntry(jwt.getSubject(), tenantId, action, outcome, clientIp(http), detail));
+  }
+
+  private static String reasonOf(LifecycleRequest request) {
+    return request == null ? null : request.reason();
+  }
+
+  private static String clientIp(HttpServletRequest http) {
+    String forwarded = http.getHeader("X-Forwarded-For");
+    if (forwarded != null && !forwarded.isBlank()) {
+      return forwarded.split(",")[0].trim();
+    }
+    return http.getRemoteAddr();
+  }
+}

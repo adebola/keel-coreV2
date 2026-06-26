@@ -23,6 +23,11 @@
           <groupId>io.factorialsystems.keel</groupId>
           <artifactId>keel-persistence</artifactId>
         </dependency>
+        <!-- PageResponse for the published read API (cursor pagination, ADR-0006). -->
+        <dependency>
+          <groupId>io.factorialsystems.keel</groupId>
+          <artifactId>keel-api-conventions</artifactId>
+        </dependency>
         <dependency>
           <groupId>org.springframework</groupId>
           <artifactId>spring-context</artifactId>
