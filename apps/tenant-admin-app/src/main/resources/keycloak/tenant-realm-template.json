@@ -1,0 +1,73 @@
+{
+  "enabled": true,
+  "registrationAllowed": false,
+  "resetPasswordAllowed": true,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "sslRequired": "external",
+  "bruteForceProtected": true,
+  "roles": {
+    "realm": [
+      { "name": "tenant-admin", "description": "Full tenant administration (manages users, config, RBAC)." },
+      { "name": "tenant-developer", "description": "API and integration developer (manages clients/keys)." },
+      { "name": "tenant-operator", "description": "Day-to-day banking operations." },
+      { "name": "tenant-viewer", "description": "Read-only access to tenant data." }
+    ]
+  },
+  "clientScopes": [
+    {
+      "name": "ledger:read",
+      "description": "Read ledger balances and journals.",
+      "protocol": "openid-connect",
+      "attributes": { "include.in.token.scope": "true", "display.on.consent.screen": "false" }
+    },
+    {
+      "name": "account:open",
+      "description": "Open and manage accounts.",
+      "protocol": "openid-connect",
+      "attributes": { "include.in.token.scope": "true", "display.on.consent.screen": "false" }
+    },
+    {
+      "name": "transfer:execute",
+      "description": "Execute transfers and payments.",
+      "protocol": "openid-connect",
+      "attributes": { "include.in.token.scope": "true", "display.on.consent.screen": "false" }
+    },
+    {
+      "name": "customer:register",
+      "description": "Register and manage customers.",
+      "protocol": "openid-connect",
+      "attributes": { "include.in.token.scope": "true", "display.on.consent.screen": "false" }
+    },
+    {
+      "name": "compliance:screen",
+      "description": "Run compliance and sanctions screening.",
+      "protocol": "openid-connect",
+      "attributes": { "include.in.token.scope": "true", "display.on.consent.screen": "false" }
+    }
+  ],
+  "clients": [
+    {
+      "clientId": "tenant-api",
+      "name": "Tenant API client",
+      "description": "Confidential service-account client the tenant's backend uses to call the Keel data plane.",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "bearerOnly": false,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "attributes": {
+        "pkce.code.challenge.method": "S256"
+      },
+      "defaultClientScopes": [
+        "ledger:read",
+        "account:open",
+        "transfer:execute",
+        "customer:register",
+        "compliance:screen"
+      ]
+    }
+  ]
+}

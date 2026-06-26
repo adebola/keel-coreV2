@@ -22,5 +22,14 @@ mybatis:
   type-handlers-package: io.factorialsystems.keel.persistence
   configuration:
     map-underscore-to-camel-case: true
+# Tenant realm provisioning. The real KeycloakRealmProvisioner is wired only under the `keycloak`
+# Spring profile (SPRING_PROFILES_ACTIVE=keycloak); without it a deterministic stub is used so the
+# app and its tests run without a Keycloak server. The client secret comes from env/sops, not here.
+keel:
+  keycloak:
+    base-url: ${KEEL_KEYCLOAK_BASE_URL:http://localhost:8088}
+    admin-realm: ${KEEL_KEYCLOAK_ADMIN_REALM:master}
+    client-id: ${KEEL_KEYCLOAK_CLIENT_ID:keel-provisioner}
+    client-secret: ${KEEL_KEYCLOAK_CLIENT_SECRET:}
 server:
   port: 8081

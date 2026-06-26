@@ -1,14 +1,17 @@
 package io.factorialsystems.keel.app.tenantadmin.keycloak;
 
 import io.factorialsystems.keel.tenant.spi.RealmProvisioner;
+import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
 /**
  * Placeholder realm provisioner: returns a deterministic issuer URI without talking to Keycloak, so
- * the provisioning saga runs end-to-end before the real admin-client integration (Phase 4) lands.
- * Phase 4 introduces the real {@link RealmProvisioner} and profile-guards this stub.
+ * the provisioning saga runs end-to-end without a Keycloak server (unit/integration tests, local
+ * dev). The real {@link KeycloakRealmProvisioner} replaces it under the {@code keycloak} profile;
+ * this stub is active only when that profile is absent.
  */
 @Component
+@Profile("!keycloak")
 public class StubRealmProvisioner implements RealmProvisioner {
 
   @Override
