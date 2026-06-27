@@ -46,5 +46,12 @@ keel:
   outbox:
     relay:
       interval-ms: ${KEEL_OUTBOX_RELAY_INTERVAL_MS:2000}
+  # MFA gate for privileged ops (FR-1.2.2). A token passes if its acr is one of acr-values
+  # (Keycloak step-up / LoA - the production mechanism) OR its amr has a strong factor. Set
+  # acr-values to the keel-admin realm's MFA acr (e.g. gold) to enforce a real second factor.
+  security:
+    mfa:
+      acr-values: ${KEEL_MFA_ACR_VALUES:}
+      amr-factors: ${KEEL_MFA_AMR_FACTORS:mfa,otp,hwk,sms}
 server:
   port: 8081

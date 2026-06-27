@@ -1,6 +1,8 @@
 package io.factorialsystems.keel.app.tenantadmin.config;
 
+import io.factorialsystems.keel.app.tenantadmin.security.MfaProperties;
 import io.factorialsystems.keel.security.KeelJwtAuthoritiesConverter;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
@@ -17,6 +19,7 @@ import org.springframework.security.web.SecurityFilterChain;
 @Configuration
 @EnableWebSecurity
 @EnableMethodSecurity
+@EnableConfigurationProperties(MfaProperties.class)
 class AdminSecurityConfig {
 
   @Bean

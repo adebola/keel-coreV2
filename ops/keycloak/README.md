@@ -60,10 +60,17 @@ curl -i -X POST http://localhost:8081/v1/tenants \
 
 - **Do NOT import `keel-admin-realm.dev.json`.** Its `amr` mapper hardcodes `amr=[otp]`, which
   defeats the API's MFA control — any token would pass the MFA gate.
-- **Real MFA is an open item.** The API requires the token's `amr` to contain a strong factor,
-  but Keycloak does not emit `amr` natively. Production needs either a real `amr` source (OTP
-  required-action + a conditional/SPI mapper) or a change to `MfaPolicy` to use `acr`/step-up.
-  Until then the MFA gate cannot be satisfied in prod without the (insecure) hardcoded mapper.
+- **Enforce real MFA via `acr` step-up (no fake `amr` needed).** The API's `MfaPolicy` passes a
+  token when its `acr` is one of `keel.security.mfa.acr-values` **or** its `amr` has a strong
+  factor. For production use Keycloak's Level-of-Assurance step-up so `acr` reflects a real second
+  factor, and leave `amr` for non-Keycloak IdPs:
+  1. In the keel-admin realm, set the realm attribute `acr.loa.map`, e.g. `{"silver":1,"gold":2}`.
+  2. Add an OTP step to the browser flow as a conditional (LoA 2) sub-flow, and require OTP
+     enrolment (`CONFIGURE_TOTP`) for operators.
+  3. Run the app with `KEEL_MFA_ACR_VALUES=gold` (matching the LoA name/number your realm emits).
+
+  Then a password-only login yields `acr=silver` → 403 on privileged ops, and a password+OTP
+  login yields `acr=gold` → allowed. The dev `amr=[otp]` mapper remains the shortcut for non-prod.
 - **Change the `platform-admin` password** (it ships temporary) and rotate
   `KEEL_KEYCLOAK_CLIENT_SECRET`.
 - **Tighten the provisioner role.** `seed-keycloak.py` grants the master `admin` role for
