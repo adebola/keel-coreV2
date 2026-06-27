@@ -21,6 +21,13 @@ spring:
       resourceserver:
         jwt:
           issuer-uri: ${KEEL_ADMIN_ISSUER:http://localhost:9090/realms/keel-admin}
+  # Redpanda producer for the outbox relay (active only under the `relay` profile).
+  kafka:
+    bootstrap-servers: ${KEEL_KAFKA_BOOTSTRAP:localhost:9092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      acks: all
 mybatis:
   type-handlers-package: io.factorialsystems.keel.persistence
   configuration:
@@ -34,5 +41,10 @@ keel:
     admin-realm: ${KEEL_KEYCLOAK_ADMIN_REALM:master}
     client-id: ${KEEL_KEYCLOAK_CLIENT_ID:keel-provisioner}
     client-secret: ${KEEL_KEYCLOAK_CLIENT_SECRET:}
+  # Outbox relay: publishes catalog.outbox rows to Redpanda. Active only under the `relay`
+  # profile (SPRING_PROFILES_ACTIVE=...,relay); poll interval in milliseconds.
+  outbox:
+    relay:
+      interval-ms: ${KEEL_OUTBOX_RELAY_INTERVAL_MS:2000}
 server:
   port: 8081
