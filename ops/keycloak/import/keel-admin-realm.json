@@ -178,7 +178,8 @@
         "http://localhost:8081/login/oauth2/code/keycloak",
         "http://localhost:8081/*",
         "http://localhost:5173/*",
-        "http://localhost:3000/*"
+        "http://localhost:3000/*",
+        "http://localhost:3001/*"
       ],
       "webOrigins": ["+"],
       "attributes": {
