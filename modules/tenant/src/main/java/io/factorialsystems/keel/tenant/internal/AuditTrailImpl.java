@@ -20,16 +20,23 @@ class AuditTrailImpl implements AuditTrail {
     this.json = json;
   }
 
+  /** Last-resort sentinel so a missing token claim never breaks the audit insert (actor is NOT NULL). */
+  private static final String UNKNOWN_ACTOR = "unknown";
+
   @Override
   public void record(AuditEntry entry) {
     audit.insert(
         UUID.randomUUID(),
-        entry.actor(),
+        actorOrUnknown(entry.actor()),
         entry.tenantId(),
         entry.action(),
         entry.outcome(),
         entry.ip(),
         detailJson(entry.detail()));
+  }
+
+  private static String actorOrUnknown(String actor) {
+    return actor == null || actor.isBlank() ? UNKNOWN_ACTOR : actor;
   }
 
   private String detailJson(Map<String, Object> detail) {
