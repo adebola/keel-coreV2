@@ -156,6 +156,19 @@ def main():
             assign_realm_role("keel-admin", uid, "platform-super-admin", tok)
             print("  [=] platform-admin password reset (non-temporary)")
 
+        # The browser console client (keel-admin-web uses tenant-admin-app) also needs amr so
+        # browser logins pass the API's MFA gate in dev. Additive mapper; the client is otherwise
+        # production-safe. Production must remove it and use real acr step-up instead.
+        print("\nkeel-admin/tenant-admin-app (DEV ONLY - browser MFA shortcut):")
+        web = _req("GET", f"{KC}/admin/realms/keel-admin/clients?clientId=tenant-admin-app", token=tok)[1]
+        if web:
+            ensure_mapper("keel-admin", web[0]["id"], {
+                "name": "dev-amr-otp", "protocol": "openid-connect",
+                "protocolMapper": "oidc-hardcoded-claim-mapper",
+                "config": {"claim.name": "amr", "claim.value": "[\"otp\"]", "jsonType.label": "JSON",
+                           "access.token.claim": "true", "id.token.claim": "false",
+                           "userinfo.token.claim": "false"}}, tok)
+
     print("\nDone. Set KEEL_KEYCLOAK_CLIENT_SECRET to the provisioner secret when running the app.")
 
 
