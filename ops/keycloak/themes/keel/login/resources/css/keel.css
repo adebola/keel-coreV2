@@ -1,0 +1,73 @@
+/*
+ * Keel branding for the Keycloak v2 (PatternFly 5) login theme.
+ * Palette mirrors keel-admin-web (src/app/globals.css), converted to hex.
+ */
+:root {
+  --keel-teal: #15616e;        /* primary  (oklch 0.47 0.072 211) */
+  --keel-teal-dark: #114e59;   /* hover/active */
+  --keel-ring: #2c7a89;        /* focus    (oklch 0.55 0.062 211) */
+  --keel-bg: #fbfcfd;          /* surface  (oklch 0.994 0.002 220) */
+  --keel-ink: #1b2227;         /* text     (oklch 0.19 0.012 230) */
+}
+
+/* Page + card background */
+body,
+.pf-v5-c-login {
+  background-color: var(--keel-bg);
+}
+
+/* --- Brand mark: logo + "waterline" above the form, in the login header --- */
+.pf-v5-c-login__main-header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+}
+.pf-v5-c-login__main-header::before {
+  content: "";
+  display: block;
+  width: 180px;
+  height: 52px;
+  background: url("../img/keel-logo.svg") center / contain no-repeat;
+}
+/* The teal "waterline" — Keel's signature rule, echoing the web console. */
+.pf-v5-c-login__main-header::after {
+  content: "";
+  display: block;
+  width: 44px;
+  height: 2px;
+  background-color: var(--keel-teal);
+}
+/* The realm name still shows, quietly, beneath the logo. */
+.pf-v5-c-login__main-header .pf-v5-c-title {
+  color: var(--keel-ink);
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+/* --- Primary button -> Keel teal (PatternFly 5 button custom properties) --- */
+.pf-v5-c-button.pf-m-primary {
+  --pf-v5-c-button--m-primary--BackgroundColor: var(--keel-teal);
+  --pf-v5-c-button--m-primary--hover--BackgroundColor: var(--keel-teal-dark);
+  --pf-v5-c-button--m-primary--active--BackgroundColor: var(--keel-teal-dark);
+  --pf-v5-c-button--m-primary--focus--BackgroundColor: var(--keel-teal-dark);
+  background-color: var(--keel-teal);
+}
+.pf-v5-c-button.pf-m-primary:hover,
+.pf-v5-c-button.pf-m-primary:focus,
+.pf-v5-c-button.pf-m-primary:active {
+  background-color: var(--keel-teal-dark);
+}
+
+/* Links + link-style buttons -> teal */
+a,
+.pf-v5-c-button.pf-m-link {
+  color: var(--keel-teal);
+}
+
+/* Focus ring -> teal */
+.pf-v5-c-form-control:focus,
+.pf-v5-c-form-control:focus-within {
+  --pf-v5-c-form-control--focus--BorderBottomColor: var(--keel-ring);
+  outline-color: var(--keel-ring);
+}

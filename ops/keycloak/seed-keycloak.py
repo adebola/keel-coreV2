@@ -13,7 +13,7 @@ things that import cannot do reliably:
 
 Idempotent. Configure via environment variables:
 
-  KC_URL                     Keycloak base URL            (default http://localhost:9090)
+  KC_URL                     Keycloak base URL            (default http://localhost:8088)
   KC_ADMIN_USER / KC_ADMIN_PASS  master admin creds       (default admin / admin)
   KEEL_PROVISIONER_SECRET    secret set on keel-provisioner; feed to KEEL_KEYCLOAK_CLIENT_SECRET
   SEED_DEV_CLIENT            "true" to also create the dev CLI client + amr + reset pw (default false)
@@ -32,7 +32,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-KC = os.environ.get("KC_URL", "http://localhost:9090").rstrip("/")
+KC = os.environ.get("KC_URL", "http://localhost:8088").rstrip("/")
 ADMIN_USER = os.environ.get("KC_ADMIN_USER", "admin")
 ADMIN_PASS = os.environ.get("KC_ADMIN_PASS", "admin")
 PROVISIONER_SECRET = os.environ.get("KEEL_PROVISIONER_SECRET", "keel-provisioner-dev-secret")
@@ -101,6 +101,9 @@ def add_default_scope(realm, client, scope_name, tok):
     _, scopes, _ = _req("GET", f"{KC}/admin/realms/{realm}/client-scopes", token=tok)
     sid = next((s["id"] for s in scopes if s["name"] == scope_name), None)
     if sid:
+        # The realm assigns tenant:* as OPTIONAL by default; a scope can't be both, and the
+        # default PUT no-ops while it's optional. Drop the optional assignment first (404 if absent).
+        _req("DELETE", f"{KC}/admin/realms/{realm}/clients/{client}/optional-client-scopes/{sid}", token=tok)
         _req("PUT", f"{KC}/admin/realms/{realm}/clients/{client}/default-client-scopes/{sid}", token=tok, data={})
         print(f"  [=] default scope {scope_name}")
     else:

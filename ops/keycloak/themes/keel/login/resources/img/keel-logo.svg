@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  PLACEHOLDER Keel logo (anchor + wordmark) in the brand teal (#15616E).
+  Replace this file with the official Keel logo (same filename, or update the
+  background url in ../css/keel.css). SVG preferred; PNG also works.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 56" width="200" height="56" role="img" aria-label="Keel">
+  <g transform="translate(8 6)" fill="none" stroke="#15616E" stroke-width="2.4"
+     stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="22" cy="9" r="5"/>
+    <line x1="22" y1="44" x2="22" y2="14"/>
+    <path d="M9 24H4a18 18 0 0 0 36 0h-5"/>
+  </g>
+  <text x="60" y="38" font-family="Geist, 'Segoe UI', Helvetica, Arial, sans-serif"
+        font-size="30" font-weight="600" letter-spacing="-0.5" fill="#15616E">Keel</text>
+</svg>

@@ -1,5 +1,6 @@
 {
   "enabled": true,
+  "loginTheme": "keel",
   "registrationAllowed": false,
   "resetPasswordAllowed": true,
   "loginWithEmailAllowed": true,

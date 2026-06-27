@@ -8,8 +8,8 @@ directory provisions both.
 
 | File | Realm | Scope | Notes |
 |---|---|---|---|
-| `import/keel-admin-realm.json` | `keel-admin` | **all envs** | Roles, scopes, the `roles`/`web-origins` scopes, the `tenant-admin-app` console client, the `platform-admin` user. Production-safe. |
-| `import/keel-admin-realm.dev.json` | `keel-admin` | **dev/staging only** | Partial import: the `keel-admin-cli` password-grant client + a **hardcoded `amr=[otp]` mapper that FAKES MFA**. Never import to production. |
+| `import/keel-admin-realm.json` | `keel-admin` | **all envs** | Full realm import — auto-imported by the compose Keycloak (`--import-realm`). Roles, scopes, the `roles`/`web-origins` scopes, the `tenant-admin-app` console client, the `platform-admin` user. Production-safe. |
+| `keel-admin-realm.dev.json` | `keel-admin` | **dev/staging only** | **Partial** import (kept OUT of `import/` so `--import-realm` does not choke on it). The `keel-admin-cli` password-grant client + a **hardcoded `amr=[otp]` mapper that FAKES MFA**. Apply via the Admin Console (Partial import) or use `seed-keycloak.py SEED_DEV_CLIENT=true`. Never import to production. |
 | `seed-keycloak.py` | master (+ optional dev) | **all envs** | Creates the `keel-provisioner` service-account client and grants its admin role — the one thing realm import cannot do. Optionally creates the dev CLI client. |
 
 ## Apply
@@ -22,7 +22,7 @@ directory provisions both.
 roles, so run:
 
 ```bash
-KC_URL=http://localhost:9090 KC_ADMIN_USER=admin KC_ADMIN_PASS=admin \
+KC_URL=http://localhost:8088 KC_ADMIN_USER=admin KC_ADMIN_PASS=admin \
   KEEL_PROVISIONER_SECRET="$(openssl rand -hex 24)" \
   python3 ops/keycloak/seed-keycloak.py
 ```
@@ -37,8 +37,8 @@ Clients*), or run step 2 with `SEED_DEV_CLIENT=true` (also resets the `platform-
 
 ```bash
 SPRING_PROFILES_ACTIVE=keycloak,relay \
-KEEL_ADMIN_ISSUER=http://localhost:9090/realms/keel-admin \
-KEEL_KEYCLOAK_BASE_URL=http://localhost:9090 \
+KEEL_ADMIN_ISSUER=http://localhost:8088/realms/keel-admin \
+KEEL_KEYCLOAK_BASE_URL=http://localhost:8088 \
 KEEL_KEYCLOAK_CLIENT_SECRET=<provisioner secret> \
 mvn -pl apps/tenant-admin-app -am spring-boot:run
 ```
@@ -46,7 +46,7 @@ mvn -pl apps/tenant-admin-app -am spring-boot:run
 Get an operator token (dev CLI client) and call the API:
 
 ```bash
-TOKEN=$(curl -s http://localhost:9090/realms/keel-admin/protocol/openid-connect/token \
+TOKEN=$(curl -s http://localhost:8088/realms/keel-admin/protocol/openid-connect/token \
   -d client_id=keel-admin-cli -d client_secret=keel-admin-cli-dev-secret \
   -d grant_type=password -d username=platform-admin -d 'password=<password>' \
   | python3 -c 'import sys,json;print(json.load(sys.stdin)["access_token"])')
@@ -55,6 +55,35 @@ curl -i -X POST http://localhost:8081/v1/tenants \
   -H "Authorization: Bearer $TOKEN" -H "Idempotency-Key: $(uuidgen)" \
   -H "Content-Type: application/json" -d '{"name":"Acme MFB"}'
 ```
+
+## Login branding (custom theme)
+
+The login pages are branded by the **`keel`** login theme in `ops/keycloak/themes/keel/login/`. It
+extends Keycloak's modern `keycloak.v2` (PatternFly 5) theme with a logo and the Keel teal palette —
+CSS + a logo image only, no FreeMarker templates (upgrade-safe).
+
+```
+themes/keel/login/
+  theme.properties               parent=keycloak.v2; loads parent CSS + keel.css
+  resources/css/keel.css         teal palette, logo, "waterline", primary button
+  resources/img/keel-logo.svg    the logo (replace with the official asset)
+```
+
+How it's wired:
+- `ops/docker-compose.yml` mounts `./keycloak/themes` into the container at `/opt/keycloak/themes`.
+- The `keel-admin` realm sets `"loginTheme": "keel"` (in `import/keel-admin-realm.json`); the
+  per-tenant realm template (`apps/tenant-admin-app/.../keycloak/tenant-realm-template.json`) sets it
+  too, so every provisioned tenant's login is Keel-branded.
+
+To change it:
+- **Logo** → replace `resources/img/keel-logo.svg` (SVG preferred; for PNG, update the `url(...)` in
+  `keel.css`). **Colours** → edit the `--keel-*` variables at the top of `keel.css`.
+- `start-dev` disables theme caching, so a browser refresh shows edits immediately — no restart.
+- Apply to an already-running realm without re-import: set `loginTheme` via the admin API, e.g.
+  `PUT /admin/realms/keel-admin {"loginTheme":"keel"}`.
+- Preview: open the login page directly —
+  `…/realms/keel-admin/protocol/openid-connect/auth?client_id=tenant-admin-app&response_type=code&scope=openid&redirect_uri=http://localhost:3001/api/auth/callback/keycloak&state=x&code_challenge=<S256>&code_challenge_method=S256`
+  (the `tenant-admin-app` client requires PKCE, so a `code_challenge` is needed to render the form).
 
 ## Production checklist (must do before live)
 

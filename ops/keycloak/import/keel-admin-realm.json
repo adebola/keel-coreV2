@@ -1,6 +1,7 @@
 {
   "realm": "keel-admin",
   "displayName": "Keel Platform Admin",
+  "loginTheme": "keel",
   "enabled": true,
   "sslRequired": "external",
   "registrationAllowed": false,

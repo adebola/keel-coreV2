@@ -20,7 +20,7 @@ import org.springframework.stereotype.Component;
 public class TenantRealmTemplate {
 
   /** Bump when the template's RBAC/client shape changes; recorded on every provisioned realm. */
-  public static final String VERSION = "v1";
+  public static final String VERSION = "v2";
 
   private static final String TEMPLATE = "keycloak/tenant-realm-template.json";
   private static final String VERSION_ATTRIBUTE = "keel.template.version";
