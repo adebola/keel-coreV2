@@ -14,6 +14,14 @@
   "ssoSessionIdleTimeout": 1800,
   "ssoSessionMaxLifespan": 36000,
   "revokeRefreshToken": true,
+  "defaultDefaultClientScopes": ["roles", "web-origins"],
+  "defaultOptionalClientScopes": [
+    "tenant:read",
+    "tenant:provision",
+    "tenant:suspend",
+    "compliance:read",
+    "operator:manage"
+  ],
   "roles": {
     "realm": [
       {
@@ -43,6 +51,68 @@
     ]
   },
   "clientScopes": [
+    {
+      "name": "roles",
+      "description": "OpenID Connect scope for adding realm and client roles to the access token.",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "false",
+        "display.on.consent.screen": "true"
+      },
+      "protocolMappers": [
+        {
+          "name": "realm roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "config": {
+            "multivalued": "true",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "userinfo.token.claim": "false",
+            "claim.name": "realm_access.roles",
+            "jsonType.label": "String"
+          }
+        },
+        {
+          "name": "client roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-client-role-mapper",
+          "config": {
+            "multivalued": "true",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "userinfo.token.claim": "false",
+            "claim.name": "resource_access.${client_id}.roles",
+            "jsonType.label": "String"
+          }
+        },
+        {
+          "name": "audience resolve",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-resolve-mapper",
+          "config": {
+            "access.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "name": "web-origins",
+      "description": "OpenID Connect scope for adding allowed web origins to the access token.",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "false",
+        "display.on.consent.screen": "false"
+      },
+      "protocolMappers": [
+        {
+          "name": "allowed web origins",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-allowed-origins-mapper",
+          "config": {}
+        }
+      ]
+    },
     {
       "name": "tenant:read",
       "description": "Read tenant registry and status.",
@@ -93,7 +163,7 @@
     {
       "clientId": "tenant-admin-app",
       "name": "Keel Tenant Admin Console",
-      "description": "Control-plane operator console / API client.",
+      "description": "Control-plane operator console (browser auth-code + PKCE).",
       "enabled": true,
       "protocol": "openid-connect",
       "publicClient": true,
@@ -110,30 +180,20 @@
         "http://localhost:5173/*",
         "http://localhost:3000/*"
       ],
-      "webOrigins": [
-        "+"
-      ],
+      "webOrigins": ["+"],
       "attributes": {
         "pkce.code.challenge.method": "S256",
         "post.logout.redirect.uris": "+",
         "access.token.lifespan": "300"
       },
       "defaultClientScopes": [
+        "roles",
         "web-origins",
-        "profile",
-        "email",
-        "roles"
-      ],
-      "optionalClientScopes": [
-        "offline_access",
-        "address",
-        "phone",
         "tenant:read",
         "tenant:provision",
-        "tenant:suspend",
-        "compliance:read",
-        "operator:manage"
+        "tenant:suspend"
       ],
+      "optionalClientScopes": ["compliance:read", "operator:manage"],
       "protocolMappers": [
         {
           "name": "audience-tenant-admin-app",
@@ -163,9 +223,7 @@
           "temporary": true
         }
       ],
-      "realmRoles": [
-        "platform-super-admin"
-      ]
+      "realmRoles": ["platform-super-admin"]
     }
   ]
 }

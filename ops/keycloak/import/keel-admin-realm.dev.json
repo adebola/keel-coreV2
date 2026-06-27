@@ -1,0 +1,41 @@
+{
+  "_comment": "DEV / STAGING ONLY - DO NOT IMPORT TO PRODUCTION. Partial import for the keel-admin realm. Adds a password-grant CLI client and a HARDCODED amr=[otp] mapper that FAKES MFA so the API's MFA gate can be exercised from curl/Postman without a browser OTP step. In production, remove this client and satisfy amr with a real factor (see ops/keycloak/README.md). Import via: Admin Console -> keel-admin realm -> Realm settings -> Action -> Partial import -> select Clients.",
+  "clients": [
+    {
+      "clientId": "keel-admin-cli",
+      "name": "Keel Admin CLI (DEV/STAGING ONLY)",
+      "description": "Confidential password-grant client for testing the control-plane API. Fakes MFA via a hardcoded amr mapper. Never enable in production.",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "secret": "keel-admin-cli-dev-secret",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "serviceAccountsEnabled": false,
+      "defaultClientScopes": [
+        "roles",
+        "web-origins",
+        "tenant:read",
+        "tenant:provision",
+        "tenant:suspend"
+      ],
+      "optionalClientScopes": ["compliance:read", "operator:manage"],
+      "protocolMappers": [
+        {
+          "name": "dev-amr-otp",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-hardcoded-claim-mapper",
+          "config": {
+            "claim.name": "amr",
+            "claim.value": "[\"otp\"]",
+            "jsonType.label": "JSON",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "userinfo.token.claim": "false"
+          }
+        }
+      ]
+    }
+  ]
+}
