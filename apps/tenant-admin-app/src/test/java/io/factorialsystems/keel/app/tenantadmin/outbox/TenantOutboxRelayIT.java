@@ -34,7 +34,7 @@ import org.testcontainers.utility.DockerImageName;
  * relies on (§7, FR-1.3.x). Runs under the {@code relay} profile against real Postgres + Kafka.
  */
 @SpringBootTest
-@ActiveProfiles("relay")
+@ActiveProfiles({"relay", "stub-realm"})
 @Testcontainers
 class TenantOutboxRelayIT {
 

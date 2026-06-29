@@ -43,14 +43,16 @@ class TenantAdminServiceImpl implements TenantAdminService {
     IdempotencyKey key = new IdempotencyKey(command.idempotencyKey());
     String requestHash = hash(command.name());
 
-    Optional<String> prior = idempotency.findOutcome(key, requestHash);
-    if (prior.isPresent()) {
-      return UUID.fromString(prior.get());
-    }
-
-    UUID tenantId = provisioner.provision(command);
-    idempotency.record(key, requestHash, tenantId.toString());
+    // Reserve the key with a deterministic tenant id BEFORE provisioning. A retry with the same key
+    // resolves to the same id and re-runs the (idempotent, resumable) saga to finish a partial
+    // provision — it never creates a second tenant.
+    UUID tenantId = UUID.fromString(reserve(key, requestHash));
+    provisioner.provision(tenantId, command);
     return tenantId;
+  }
+
+  private String reserve(IdempotencyKey key, String requestHash) {
+    return idempotency.reserve(key, requestHash, UUID.randomUUID().toString());
   }
 
   @Override

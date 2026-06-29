@@ -1,6 +1,7 @@
 package io.factorialsystems.keel.app.tenantadmin.api;
 
 import io.factorialsystems.keel.app.tenantadmin.security.MfaRequiredException;
+import io.factorialsystems.keel.idempotency.IdempotencyConflictException;
 import io.factorialsystems.keel.tenant.exceptions.IllegalTenantTransitionException;
 import io.factorialsystems.keel.tenant.exceptions.TenantNotFoundException;
 import io.factorialsystems.keel.tenant.exceptions.TenantProvisioningException;
@@ -24,6 +25,11 @@ class ApiExceptionHandler {
 
   @ExceptionHandler(IllegalTenantTransitionException.class)
   ProblemDetail conflict(IllegalTenantTransitionException e) {
+    return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, e.getMessage());
+  }
+
+  @ExceptionHandler(IdempotencyConflictException.class)
+  ProblemDetail idempotencyConflict(IdempotencyConflictException e) {
     return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, e.getMessage());
   }
 

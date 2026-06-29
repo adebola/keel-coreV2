@@ -36,7 +36,7 @@ Clients*), or run step 2 with `SEED_DEV_CLIENT=true` (also resets the `platform-
 ## Run the app against it
 
 ```bash
-SPRING_PROFILES_ACTIVE=keycloak,relay \
+SPRING_PROFILES_ACTIVE=relay \
 KEEL_ADMIN_ISSUER=http://localhost:8088/realms/keel-admin \
 KEEL_KEYCLOAK_BASE_URL=http://localhost:8088 \
 KEEL_KEYCLOAK_CLIENT_SECRET=<provisioner secret> \

@@ -22,4 +22,16 @@ public interface IdempotencyKeyMapper {
       @Param("key") String key,
       @Param("requestHash") String requestHash,
       @Param("outcome") String outcome);
+
+  /** Reserve a key only if absent; 1 on insert, 0 if the key already exists. */
+  @Insert(
+      """
+      INSERT INTO idempotency_keys (key, request_hash, outcome)
+      VALUES (#{key}, #{requestHash}, #{outcome})
+      ON CONFLICT (key) DO NOTHING
+      """)
+  int insertIfAbsent(
+      @Param("key") String key,
+      @Param("requestHash") String requestHash,
+      @Param("outcome") String outcome);
 }

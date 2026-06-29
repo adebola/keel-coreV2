@@ -28,6 +28,22 @@ public interface TenantMapper {
       @Param("schemaName") String schemaName,
       @Param("state") TenantState state);
 
+  /**
+   * Idempotent registry write for a resumable saga: inserts the PROVISIONING row only if absent.
+   * Returns 1 on insert, 0 if the row already exists (a retry of the same tenant id).
+   */
+  @Insert(
+      """
+      INSERT INTO tenant (tenant_id, name, schema_name, state)
+      VALUES (#{tenantId}, #{name}, #{schemaName}, #{state})
+      ON CONFLICT (tenant_id) DO NOTHING
+      """)
+  int insertIfAbsent(
+      @Param("tenantId") UUID tenantId,
+      @Param("name") String name,
+      @Param("schemaName") String schemaName,
+      @Param("state") TenantState state);
+
   @Select("SELECT * FROM tenant WHERE tenant_id = #{tenantId}")
   @Results(
       id = "tenantRow",

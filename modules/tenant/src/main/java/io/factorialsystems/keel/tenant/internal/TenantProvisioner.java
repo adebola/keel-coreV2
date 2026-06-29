@@ -9,6 +9,7 @@ import io.factorialsystems.keel.tenant.event.TenantCreated;
 import io.factorialsystems.keel.tenant.exceptions.TenantProvisioningException;
 import io.factorialsystems.keel.tenant.internal.persistence.ProvisioningJobMapper;
 import io.factorialsystems.keel.tenant.internal.persistence.TenantMapper;
+import io.factorialsystems.keel.tenant.internal.persistence.TenantRow;
 import io.factorialsystems.keel.tenant.spi.RealmProvisioner;
 import io.factorialsystems.keel.tenant.spi.SchemaMigrator;
 import java.time.Instant;
@@ -25,9 +26,17 @@ import org.springframework.transaction.support.TransactionTemplate;
  * The provisioning saga: registry write -> schema migrate -> realm create -> activate. Each step is
  * recorded in {@code provisioning_job}. The DB-mutating steps run in their own transactions;
  * ACTIVATE writes the registry row and the {@code tenant.created} outbox row in ONE transaction (no
- * dual-write, ADR-0001). On any failure the completed side effects are compensated in reverse
- * (delete realm, drop schema) and the tenant is marked CLOSED, so a failed provision leaves no live
- * partial state.
+ * dual-write, ADR-0001).
+ *
+ * <p>The saga is <b>idempotent / resumable</b>: the registry write is insert-if-absent, schema
+ * migrate (Flyway history) and realm create (reconcile) are no-ops on a second run, and the caller
+ * fixes the tenant id (idempotency reservation), so re-invoking {@link #provision(UUID,
+ * CreateTenant)} after a partial failure <i>finishes</i> the provision rather than creating a
+ * duplicate.
+ *
+ * <p>On failure every side effect is reversed (delete realm, drop schema — both idempotent), the
+ * outcome of each reversal is recorded in {@code provisioning_job}, and the tenant is marked {@link
+ * TenantState#FAILED}, so a failed provision leaves no live partial state and is queryable.
  */
 @Component
 class TenantProvisioner {
@@ -45,7 +54,8 @@ class TenantProvisioner {
     RUNNING,
     COMPLETED,
     FAILED,
-    COMPENSATED
+    COMPENSATED,
+    COMPENSATION_FAILED
   }
 
   private final TenantMapper tenants;
@@ -73,29 +83,45 @@ class TenantProvisioner {
     this.tx = new TransactionTemplate(txManager);
   }
 
+  /** Provision a brand-new tenant with a freshly allocated id. */
   UUID provision(CreateTenant command) {
-    UUID tenantId = UUID.randomUUID();
+    return provision(UUID.randomUUID(), command);
+  }
+
+  /**
+   * Provision (or resume) the tenant with the given id. Safe to re-invoke after a partial failure:
+   * each step is idempotent, so a retry finishes the provision rather than duplicating it.
+   */
+  UUID provision(UUID tenantId, CreateTenant command) {
     String schemaName = schemaNameFor(tenantId);
-    boolean schemaCreated = false;
-    boolean realmCreated = false;
+
+    // Already fully provisioned (idempotent replay of a success): nothing to do, and re-running
+    // ACTIVATE would publish a duplicate tenant.created event.
+    TenantRow existing = tenants.findById(tenantId);
+    if (existing != null && existing.state() == TenantState.ACTIVE) {
+      return tenantId;
+    }
 
     try {
-      // 1. REGISTRY_WRITE - insert the PROVISIONING registry row (own tx).
+      // 1. REGISTRY_WRITE - insert the PROVISIONING row if absent (own tx, idempotent on retry).
       tx.executeWithoutResult(
           s -> {
-            tenants.insert(tenantId, command.name(), schemaName, TenantState.PROVISIONING);
-            recordStep(tenantId, Step.REGISTRY_WRITE, JobStatus.COMPLETED, null);
+            if (tenants.insertIfAbsent(
+                    tenantId, command.name(), schemaName, TenantState.PROVISIONING)
+                > 0) {
+              recordStep(tenantId, Step.REGISTRY_WRITE, JobStatus.COMPLETED, null);
+            }
           });
 
-      // 2. SCHEMA_MIGRATE - create + migrate the tenant schema (DDL, out of band).
+      // 2. SCHEMA_MIGRATE - create + migrate the tenant schema (DDL, out of band; Flyway =
+      // idempotent).
       schemaMigrator.migrate(schemaName);
-      schemaCreated = true;
       tx.executeWithoutResult(
           s -> recordStep(tenantId, Step.SCHEMA_MIGRATE, JobStatus.COMPLETED, null));
 
-      // 3. REALM_CREATE - per-tenant Keycloak realm; returns the issuer URI.
+      // 3. REALM_CREATE - per-tenant Keycloak realm (reconciles if it exists); returns the issuer
+      // URI.
       String issuerUri = realmProvisioner.createRealm(tenantId.toString());
-      realmCreated = true;
       tx.executeWithoutResult(
           s -> recordStep(tenantId, Step.REALM_CREATE, JobStatus.COMPLETED, null));
 
@@ -109,33 +135,57 @@ class TenantProvisioner {
 
       return tenantId;
     } catch (RuntimeException failure) {
-      compensate(tenantId, schemaName, schemaCreated, realmCreated, failure);
+      compensate(tenantId, schemaName, failure);
       throw new TenantProvisioningException(tenantId, failure);
     }
   }
 
-  /** Reverse the completed side effects and leave the tenant CLOSED, with the error recorded. */
-  private void compensate(
-      UUID tenantId,
-      String schemaName,
-      boolean schemaCreated,
-      boolean realmCreated,
-      RuntimeException failure) {
+  /**
+   * Reverse every side effect (both reversals are idempotent no-ops if the side effect was never
+   * created), record each reversal's outcome in {@code provisioning_job}, and mark the tenant
+   * FAILED.
+   */
+  private void compensate(UUID tenantId, String schemaName, RuntimeException failure) {
     log.error("provisioning failed for {} - compensating: {}", tenantId, failure.getMessage());
-    if (realmCreated) {
-      safely(() -> realmProvisioner.deleteRealm(tenantId.toString()), "delete realm", tenantId);
-    }
-    if (schemaCreated) {
-      safely(() -> schemaMigrator.drop(schemaName), "drop schema", tenantId);
-    }
+
+    reverse(
+        tenantId,
+        Step.REALM_CREATE,
+        () -> realmProvisioner.deleteRealm(tenantId.toString()),
+        "delete realm");
+    reverse(tenantId, Step.SCHEMA_MIGRATE, () -> schemaMigrator.drop(schemaName), "drop schema");
+
     safely(
         () ->
             tx.executeWithoutResult(
                 s -> {
-                  tenants.updateState(tenantId, TenantState.CLOSED);
+                  tenants.updateState(tenantId, TenantState.FAILED);
                   recordStep(tenantId, Step.ACTIVATE, JobStatus.FAILED, errorDetail(failure));
                 }),
-        "mark CLOSED",
+        "mark FAILED",
+        tenantId);
+  }
+
+  /**
+   * Run one idempotent reversal and record COMPENSATED / COMPENSATION_FAILED, so orphans are
+   * queryable.
+   */
+  private void reverse(UUID tenantId, Step step, Runnable undo, String what) {
+    JobStatus status;
+    String detail = null;
+    try {
+      undo.run();
+      status = JobStatus.COMPENSATED;
+    } catch (RuntimeException e) {
+      log.error("compensation '{}' failed for {}: {}", what, tenantId, e.getMessage());
+      status = JobStatus.COMPENSATION_FAILED;
+      detail = errorDetail(e);
+    }
+    final JobStatus recorded = status;
+    final String recordedDetail = detail;
+    safely(
+        () -> tx.executeWithoutResult(s -> recordStep(tenantId, step, recorded, recordedDetail)),
+        "record " + what,
         tenantId);
   }
 
@@ -155,6 +205,7 @@ class TenantProvisioner {
     Map<String, Object> detail = new LinkedHashMap<>();
     detail.put("error", String.valueOf(failure.getMessage()));
     detail.put("type", failure.getClass().getSimpleName());
+
     try {
       return json.writeValueAsString(detail);
     } catch (Exception e) {

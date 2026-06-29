@@ -20,7 +20,10 @@ class AuditTrailImpl implements AuditTrail {
     this.json = json;
   }
 
-  /** Last-resort sentinel so a missing token claim never breaks the audit insert (actor is NOT NULL). */
+  /**
+   * Last-resort sentinel so a missing token claim never breaks the audit insert (actor is NOT
+   * NULL).
+   */
   private static final String UNKNOWN_ACTOR = "unknown";
 
   @Override

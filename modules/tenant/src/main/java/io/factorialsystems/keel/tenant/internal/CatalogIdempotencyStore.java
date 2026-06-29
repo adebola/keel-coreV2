@@ -1,5 +1,6 @@
 package io.factorialsystems.keel.tenant.internal;
 
+import io.factorialsystems.keel.idempotency.IdempotencyConflictException;
 import io.factorialsystems.keel.idempotency.IdempotencyKey;
 import io.factorialsystems.keel.idempotency.IdempotencyStore;
 import io.factorialsystems.keel.tenant.internal.persistence.IdempotencyKeyMapper;
@@ -28,5 +29,16 @@ class CatalogIdempotencyStore implements IdempotencyStore {
   @Override
   public void record(IdempotencyKey key, String requestHash, String outcome) {
     mapper.insert(key.value(), requestHash, outcome);
+  }
+
+  @Override
+  public String reserve(IdempotencyKey key, String requestHash, String proposedOutcome) {
+    mapper.insertIfAbsent(key.value(), requestHash, proposedOutcome);
+    String stored = mapper.findOutcome(key.value(), requestHash);
+    if (stored == null) {
+      // The key exists but with a different request hash -> reused for a different request.
+      throw new IdempotencyConflictException(key);
+    }
+    return stored;
   }
 }

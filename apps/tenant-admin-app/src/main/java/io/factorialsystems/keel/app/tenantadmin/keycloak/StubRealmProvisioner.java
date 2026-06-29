@@ -5,13 +5,14 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
 /**
- * Placeholder realm provisioner: returns a deterministic issuer URI without talking to Keycloak, so
- * the provisioning saga runs end-to-end without a Keycloak server (unit/integration tests, local
- * dev). The real {@link KeycloakRealmProvisioner} replaces it under the {@code keycloak} profile;
- * this stub is active only when that profile is absent.
+ * Placeholder realm provisioner: returns a deterministic issuer URI <em>without creating a real
+ * Keycloak realm</em>. It exists only so the saga can run without a Keycloak server in tests and
+ * offline dev, and is active ONLY under the explicit {@code stub-realm} profile. The real {@link
+ * KeycloakRealmProvisioner} is the default — so a normally-run app never silently provisions a
+ * tenant with a fake realm.
  */
 @Component
-@Profile("!keycloak")
+@Profile("stub-realm")
 public class StubRealmProvisioner implements RealmProvisioner {
 
   @Override

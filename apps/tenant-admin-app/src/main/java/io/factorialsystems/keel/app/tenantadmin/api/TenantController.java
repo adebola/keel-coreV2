@@ -13,12 +13,15 @@ import io.factorialsystems.keel.tenant.command.CreateTenant;
 import io.factorialsystems.keel.tenant.command.ResumeTenant;
 import io.factorialsystems.keel.tenant.command.SuspendTenant;
 import io.factorialsystems.keel.tenant.exceptions.TenantNotFoundException;
+import io.factorialsystems.keel.tenant.exceptions.TenantProvisioningException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import java.net.URI;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -43,6 +46,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/v1/tenants")
 class TenantController {
 
+  private static final Logger log = LoggerFactory.getLogger(TenantController.class);
   private static final int DEFAULT_LIMIT = 20;
 
   private final TenantAdminService service;
@@ -63,9 +67,16 @@ class TenantController {
       @RequestHeader("Idempotency-Key") String idempotencyKey,
       @Valid @RequestBody CreateTenantRequest request,
       HttpServletRequest http) {
+
     requireMfa(jwt, null, "tenant.create", http);
 
-    UUID id = service.create(new CreateTenant(idempotencyKey, request.name()));
+    UUID id;
+    try {
+      id = service.create(new CreateTenant(idempotencyKey, request.name()));
+    } catch (TenantProvisioningException e) {
+      writeAudit(jwt, e.tenantId(), "tenant.create", "FAILED", http, errorDetail(e));
+      throw e;
+    }
     Tenant tenant = service.find(id).orElseThrow(() -> new TenantNotFoundException(id));
     writeAudit(jwt, id, "tenant.create", "SUCCESS", http, null);
 
@@ -144,6 +155,10 @@ class TenantController {
     }
   }
 
+  /**
+   * Write the audit row. Best-effort: an audit failure is logged but never propagated, so a logging
+   * glitch can never turn a completed operation into a 500 (the audit runs after the saga commits).
+   */
   private void writeAudit(
       Jwt jwt,
       UUID tenantId,
@@ -151,13 +166,24 @@ class TenantController {
       String outcome,
       HttpServletRequest http,
       Map<String, Object> extra) {
-    Map<String, Object> detail = new HashMap<>();
-    if (extra != null) {
-      detail.putAll(extra);
+    try {
+      Map<String, Object> detail = new HashMap<>();
+      if (extra != null) {
+        detail.putAll(extra);
+      }
+      detail.put("request_id", MDC.get(RequestIdFilter.MDC_KEY));
+      audit.record(
+          new AuditEntry(jwt.getSubject(), tenantId, action, outcome, clientIp(http), detail));
+    } catch (RuntimeException e) {
+      log.error(
+          "audit write failed for action {} (outcome {}): {}", action, outcome, e.getMessage());
     }
-    detail.put("request_id", MDC.get(RequestIdFilter.MDC_KEY));
-    audit.record(
-        new AuditEntry(jwt.getSubject(), tenantId, action, outcome, clientIp(http), detail));
+  }
+
+  private static Map<String, Object> errorDetail(Throwable e) {
+    Map<String, Object> detail = new HashMap<>();
+    detail.put("error", String.valueOf(e.getMessage()));
+    return detail;
   }
 
   private static String reasonOf(LifecycleRequest request) {
