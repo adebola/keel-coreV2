@@ -7,6 +7,7 @@ import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.when;
 
+import io.factorialsystems.keel.app.tenantadmin.AbstractTenantAdminIT;
 import io.factorialsystems.keel.tenant.TenantAdminService;
 import io.factorialsystems.keel.tenant.command.CreateTenant;
 import io.factorialsystems.keel.tenant.exceptions.TenantProvisioningException;
@@ -20,12 +21,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
-import org.testcontainers.containers.PostgreSQLContainer;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
 
 /**
  * When a saga step fails after the schema is created, provisioning must compensate: drop the
@@ -34,18 +30,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
  */
 @SpringBootTest
 @ActiveProfiles("stub-realm")
-@Testcontainers
-class TenantProvisioningCompensationIT {
-
-  @Container
-  static final PostgreSQLContainer<?> PG = new PostgreSQLContainer<>("postgres:16-alpine");
-
-  @DynamicPropertySource
-  static void datasource(DynamicPropertyRegistry registry) {
-    registry.add("spring.datasource.url", () -> PG.getJdbcUrl() + "&currentSchema=catalog");
-    registry.add("spring.datasource.username", PG::getUsername);
-    registry.add("spring.datasource.password", PG::getPassword);
-  }
+class TenantProvisioningCompensationIT extends AbstractTenantAdminIT {
 
   @TestConfiguration
   static class TestSecurity {

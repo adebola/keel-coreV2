@@ -2,6 +2,7 @@ package io.factorialsystems.keel.app.tenantadmin.persistence;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.factorialsystems.keel.app.tenantadmin.AbstractTenantAdminIT;
 import io.factorialsystems.keel.events.EventEnvelope;
 import io.factorialsystems.keel.events.outbox.OutboxRecord;
 import io.factorialsystems.keel.tenant.TenantState;
@@ -26,9 +27,6 @@ import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.postgresql.ds.PGSimpleDataSource;
-import org.testcontainers.containers.PostgreSQLContainer;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -36,11 +34,7 @@ import tools.jackson.databind.json.JsonMapper;
  * a Spring context (no security/web startup) - it exercises persistence correctness only; the
  * Spring wiring is integration-tested from the saga (Phase 2) and the API (Phase 5).
  */
-@Testcontainers
-class CatalogPersistenceIT {
-
-  @Container
-  static final PostgreSQLContainer<?> PG = new PostgreSQLContainer<>("postgres:16-alpine");
+class CatalogPersistenceIT extends AbstractTenantAdminIT {
 
   static SqlSessionFactory factory;
 

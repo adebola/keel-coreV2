@@ -2,6 +2,7 @@ package io.factorialsystems.keel.app.tenantadmin.provisioning;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.factorialsystems.keel.app.tenantadmin.AbstractTenantAdminIT;
 import io.factorialsystems.keel.tenant.TenantAdminService;
 import io.factorialsystems.keel.tenant.command.CreateTenant;
 import java.util.Map;
@@ -16,11 +17,6 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
-import org.testcontainers.containers.PostgreSQLContainer;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
 
 /**
  * End-to-end provisioning against a real Postgres: one {@code create} call must produce an ACTIVE
@@ -30,20 +26,9 @@ import org.testcontainers.junit.jupiter.Testcontainers;
  */
 @SpringBootTest
 @ActiveProfiles("stub-realm")
-@Testcontainers
-class TenantProvisioningIT {
-
-  @Container
-  static final PostgreSQLContainer<?> PG = new PostgreSQLContainer<>("postgres:16-alpine");
+class TenantProvisioningIT extends AbstractTenantAdminIT {
 
   private static final Logger log = LoggerFactory.getLogger(TenantProvisioningIT.class);
-
-  @DynamicPropertySource
-  static void datasource(DynamicPropertyRegistry registry) {
-    registry.add("spring.datasource.url", () -> PG.getJdbcUrl() + "&currentSchema=catalog");
-    registry.add("spring.datasource.username", PG::getUsername);
-    registry.add("spring.datasource.password", PG::getPassword);
-  }
 
   /** Supplies a JwtDecoder so the resource server does not eagerly fetch a (missing) issuer. */
   @TestConfiguration

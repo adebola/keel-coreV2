@@ -3,6 +3,7 @@ package io.factorialsystems.keel.app.tenantadmin.provisioning;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import io.factorialsystems.keel.app.tenantadmin.AbstractTenantAdminIT;
 import io.factorialsystems.keel.tenant.TenantAdminService;
 import io.factorialsystems.keel.tenant.command.CloseTenant;
 import io.factorialsystems.keel.tenant.command.CreateTenant;
@@ -20,29 +21,13 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
-import org.testcontainers.containers.PostgreSQLContainer;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
 
 /** Exercises the suspend / resume / close state machine, invalid transitions, and idempotency. */
 @SpringBootTest
 @ActiveProfiles("stub-realm")
-@Testcontainers
-class TenantLifecycleIT {
-
-  @Container
-  static final PostgreSQLContainer<?> PG = new PostgreSQLContainer<>("postgres:16-alpine");
+class TenantLifecycleIT extends AbstractTenantAdminIT {
 
   private static final Logger log = LoggerFactory.getLogger(TenantLifecycleIT.class);
-
-  @DynamicPropertySource
-  static void datasource(DynamicPropertyRegistry registry) {
-    registry.add("spring.datasource.url", () -> PG.getJdbcUrl() + "&currentSchema=catalog");
-    registry.add("spring.datasource.username", PG::getUsername);
-    registry.add("spring.datasource.password", PG::getPassword);
-  }
 
   @TestConfiguration
   static class TestSecurity {

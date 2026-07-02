@@ -2,6 +2,7 @@ package io.factorialsystems.keel.app.tenantadmin.outbox;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.factorialsystems.keel.app.tenantadmin.AbstractTenantAdminIT;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
@@ -22,11 +23,7 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
-import org.testcontainers.containers.KafkaContainer;
-import org.testcontainers.containers.PostgreSQLContainer;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
-import org.testcontainers.utility.DockerImageName;
+import org.testcontainers.kafka.ConfluentKafkaContainer;
 
 /**
  * The relay must publish every unsent {@code catalog.outbox} row to Redpanda keyed by tenant id
@@ -35,23 +32,20 @@ import org.testcontainers.utility.DockerImageName;
  */
 @SpringBootTest
 @ActiveProfiles({"relay", "stub-realm"})
-@Testcontainers
-class TenantOutboxRelayIT {
+class TenantOutboxRelayIT extends AbstractTenantAdminIT {
 
   private static final String TOPIC = "keel.control.tenant";
 
-  @Container
-  static final PostgreSQLContainer<?> PG = new PostgreSQLContainer<>("postgres:16-alpine");
+  // Testcontainers 2.x: ConfluentKafkaContainer is the class for confluentinc/cp-kafka images.
+  static final ConfluentKafkaContainer KAFKA =
+      new ConfluentKafkaContainer("confluentinc/cp-kafka:7.6.1");
 
-  @Container
-  static final KafkaContainer KAFKA =
-      new KafkaContainer(DockerImageName.parse("confluentinc/cp-kafka:7.6.1"));
+  static {
+    KAFKA.start();
+  }
 
   @DynamicPropertySource
-  static void props(DynamicPropertyRegistry registry) {
-    registry.add("spring.datasource.url", () -> PG.getJdbcUrl() + "&currentSchema=catalog");
-    registry.add("spring.datasource.username", PG::getUsername);
-    registry.add("spring.datasource.password", PG::getPassword);
+  static void kafkaProps(DynamicPropertyRegistry registry) {
     registry.add("spring.kafka.bootstrap-servers", KAFKA::getBootstrapServers);
     // Keep the scheduled tick out of the way; the test drives relayPending() directly.
     registry.add("keel.outbox.relay.interval-ms", () -> 3_600_000);

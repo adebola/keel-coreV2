@@ -64,6 +64,12 @@
           <groupId>org.springframework.kafka</groupId>
           <artifactId>spring-kafka</artifactId>
         </dependency>
+        <!-- Boot 4 modularized autoconfiguration: Kafka auto-config (KafkaTemplate for the relay)
+             now ships in its own module and must be declared explicitly. -->
+        <dependency>
+          <groupId>org.springframework.boot</groupId>
+          <artifactId>spring-boot-kafka</artifactId>
+        </dependency>
         <!-- Per-tenant Keycloak realm provisioning (Phase 4). -->
         <dependency>
           <groupId>org.keycloak</groupId>
@@ -72,6 +78,12 @@
         <dependency>
           <groupId>org.mybatis.spring.boot</groupId>
           <artifactId>mybatis-spring-boot-starter</artifactId>
+        </dependency>
+        <!-- Boot 4 modularized autoconfiguration: Flyway auto-config (catalog migration on
+             startup, ADR-0010) now ships in its own module and must be declared explicitly. -->
+        <dependency>
+          <groupId>org.springframework.boot</groupId>
+          <artifactId>spring-boot-flyway</artifactId>
         </dependency>
         <dependency>
           <groupId>org.flywaydb</groupId>
@@ -104,6 +116,14 @@
           <scope>test</scope>
         </dependency>
         <!-- Integration tests: real Postgres (and Kafka for the relay) via Testcontainers. -->
+        <!-- Testcontainers 2.x -> commons-compress 1.28 needs commons-io's FileTimes at runtime
+             (file copy into containers) but doesn't pull a recent-enough commons-io; pin it. -->
+        <dependency>
+          <groupId>commons-io</groupId>
+          <artifactId>commons-io</artifactId>
+          <version>2.22.0</version>
+          <scope>test</scope>
+        </dependency>
         <dependency>
           <groupId>org.springframework.boot</groupId>
           <artifactId>spring-boot-testcontainers</artifactId>
