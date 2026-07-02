@@ -18,7 +18,6 @@ import org.springframework.stereotype.Component;
  */
 @Component
 class OutboxEventPublisher implements EventPublisher {
-
   static final String TOPIC = "keel.control.tenant";
 
   private final OutboxMapper outbox;
@@ -32,11 +31,13 @@ class OutboxEventPublisher implements EventPublisher {
   @Override
   public void publish(EventEnvelope<? extends DomainEvent> event) {
     String payload;
+
     try {
       payload = json.writeValueAsString(event);
     } catch (JsonProcessingException e) {
       throw new IllegalStateException("failed to serialise event " + event.type(), e);
     }
+
     outbox.insert(
         new OutboxRecord(
             UUID.randomUUID(), event.eventId(), TOPIC, payload, event.occurredAt(), null));

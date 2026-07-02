@@ -15,7 +15,6 @@ import org.springframework.stereotype.Component;
 /** Ensures every request carries a request id, propagated into logs and traces. ADR-0006. */
 @Component
 public class RequestIdFilter implements Filter {
-
   public static final String HEADER = "X-Request-Id";
   public static final String MDC_KEY = "request_id";
 
@@ -24,11 +23,14 @@ public class RequestIdFilter implements Filter {
       throws IOException, ServletException {
     var http = (HttpServletRequest) req;
     var id = http.getHeader(HEADER);
+
     if (id == null || id.isBlank()) {
       id = UUID.randomUUID().toString();
     }
+
     MDC.put(MDC_KEY, id);
     ((HttpServletResponse) res).setHeader(HEADER, id);
+
     try {
       chain.doFilter(req, res);
     } finally {

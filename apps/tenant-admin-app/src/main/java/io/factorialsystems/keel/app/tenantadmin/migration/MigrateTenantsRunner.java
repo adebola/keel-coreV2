@@ -35,10 +35,13 @@ public class MigrateTenantsRunner implements ApplicationRunner {
 
   @Override
   public void run(ApplicationArguments args) {
+
+    // Get All Tenants schemas except for closed accounts
     List<String> schemas =
         catalog.queryForList(
             "SELECT schema_name FROM catalog.tenant WHERE state <> 'CLOSED' ORDER BY created_at",
             String.class);
+
     List<String> failures = new ArrayList<>();
     for (String schema : schemas) {
       try {
@@ -53,6 +56,7 @@ public class MigrateTenantsRunner implements ApplicationRunner {
         "tenant fan-out complete: {} succeeded, {} failed",
         schemas.size() - failures.size(),
         failures.size());
+
     if (!failures.isEmpty()) {
       throw new IllegalStateException("Tenant migration failures: " + failures);
     }

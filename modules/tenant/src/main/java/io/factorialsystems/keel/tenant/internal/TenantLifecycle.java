@@ -15,6 +15,8 @@ import java.time.Instant;
 import java.util.EnumSet;
 import java.util.Set;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -28,6 +30,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Component
 class TenantLifecycle {
 
+  private static final Logger log = LoggerFactory.getLogger(TenantLifecycle.class);
   private final TenantMapper tenants;
   private final EventPublisher events;
   private final TransactionTemplate tx;
@@ -80,16 +83,27 @@ class TenantLifecycle {
       DomainEvent event,
       String type,
       int version) {
+
     tx.executeWithoutResult(
         s -> {
           TenantRow row = tenants.findById(tenantId);
+
           if (row == null) {
+            log.error("Tenant not found for tenantId: {}", tenantId);
             throw new TenantNotFoundException(tenantId);
           }
+
           if (!allowedFrom.contains(row.state())) {
+            log.error("Illegal transition from {} to {}", row.state(), action);
             throw new IllegalTenantTransitionException(row.state(), action);
           }
-          tenants.updateState(tenantId, to);
+
+          int updated = tenants.updateState(tenantId, to);
+
+          if (updated == 0) {
+            log.error("Failed to update tenant state for tenantId: {}", tenantId);
+          }
+
           events.publish(envelope(tenantId, event, type, version));
         });
   }

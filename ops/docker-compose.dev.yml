@@ -75,3 +75,16 @@ services:
     volumes:
       - ./grafana/provisioning:/etc/grafana/provisioning:ro
     depends_on: [tempo, loki, prometheus]
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0
+    command: ["start-dev", "--import-realm"]
+    environment:
+      # KC 26+: KC_BOOTSTRAP_ADMIN_*; KC 24/25: KEYCLOAK_ADMIN / KEYCLOAK_ADMIN_PASSWORD
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin
+    ports: ["8088:8080"]
+    volumes:
+      - ./keycloak/import:/opt/keycloak/data/import:ro
+      # Custom login theme(s); start-dev disables theme caching so edits hot-reload.
+      - ./keycloak/themes:/opt/keycloak/themes:ro
