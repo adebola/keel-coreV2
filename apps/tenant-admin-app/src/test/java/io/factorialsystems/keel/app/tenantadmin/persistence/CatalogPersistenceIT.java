@@ -2,8 +2,6 @@ package io.factorialsystems.keel.app.tenantadmin.persistence;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.fasterxml.jackson.databind.json.JsonMapper;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import io.factorialsystems.keel.events.EventEnvelope;
 import io.factorialsystems.keel.events.outbox.OutboxRecord;
 import io.factorialsystems.keel.tenant.TenantState;
@@ -31,6 +29,7 @@ import org.postgresql.ds.PGSimpleDataSource;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Validates the catalog migrations and every MyBatis mapper against a real Postgres. Built without
@@ -136,7 +135,8 @@ class CatalogPersistenceIT {
 
   @Test
   void outbox_stores_serialized_event_envelope() throws Exception {
-    JsonMapper json = JsonMapper.builder().addModule(new JavaTimeModule()).build();
+    // Jackson 3 registers the java.time module by default.
+    JsonMapper json = JsonMapper.builder().build();
     UUID tenantId = UUID.randomUUID();
     EventEnvelope<TenantCreated> envelope =
         new EventEnvelope<>(

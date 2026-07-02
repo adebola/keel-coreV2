@@ -1,7 +1,5 @@
 package io.factorialsystems.keel.tenant.internal;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import io.factorialsystems.keel.events.DomainEvent;
 import io.factorialsystems.keel.events.EventEnvelope;
 import io.factorialsystems.keel.events.EventPublisher;
@@ -9,6 +7,8 @@ import io.factorialsystems.keel.events.outbox.OutboxRecord;
 import io.factorialsystems.keel.tenant.internal.persistence.OutboxMapper;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Transactional-outbox {@link EventPublisher}: serialises the envelope to JSON and appends an
@@ -34,7 +34,8 @@ class OutboxEventPublisher implements EventPublisher {
 
     try {
       payload = json.writeValueAsString(event);
-    } catch (JsonProcessingException e) {
+    } catch (JacksonException e) {
+      // Jackson 3 exceptions are unchecked; still wrap to carry the event type as context.
       throw new IllegalStateException("failed to serialise event " + event.type(), e);
     }
 

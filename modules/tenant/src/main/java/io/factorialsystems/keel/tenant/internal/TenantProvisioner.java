@@ -1,6 +1,5 @@
 package io.factorialsystems.keel.tenant.internal;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import io.factorialsystems.keel.events.EventEnvelope;
 import io.factorialsystems.keel.events.EventPublisher;
 import io.factorialsystems.keel.tenant.TenantState;
@@ -21,6 +20,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * The provisioning saga: registry write -> schema migrate -> realm create -> activate. Each step is

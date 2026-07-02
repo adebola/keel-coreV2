@@ -1,7 +1,5 @@
 package io.factorialsystems.keel.app.tenantadmin.keycloak;
 
-import com.fasterxml.jackson.databind.DeserializationFeature;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
@@ -9,6 +7,10 @@ import java.util.HashMap;
 import java.util.Map;
 import org.keycloak.representations.idm.RealmRepresentation;
 import org.springframework.stereotype.Component;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.DeserializationFeature;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Loads the versioned tenant realm template — the default RBAC roles, the confidential {@code
@@ -25,8 +27,9 @@ public class TenantRealmTemplate {
   private static final String TEMPLATE = "keycloak/tenant-realm-template.json";
   private static final String VERSION_ATTRIBUTE = "keel.template.version";
 
+  // Jackson 3: mappers are immutable; configure via the builder. JsonMapper is-a ObjectMapper.
   private final ObjectMapper json =
-      new ObjectMapper().configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
+      JsonMapper.builder().disable(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES).build();
   private final byte[] templateBytes;
 
   public TenantRealmTemplate() {
@@ -57,8 +60,9 @@ public class TenantRealmTemplate {
   private RealmRepresentation parse() {
     try {
       return json.readValue(templateBytes, RealmRepresentation.class);
-    } catch (IOException e) {
-      throw new UncheckedIOException("invalid tenant realm template " + TEMPLATE, e);
+    } catch (JacksonException e) {
+      // Jackson 3 read failures are unchecked; wrap for a clear provisioning error.
+      throw new IllegalStateException("invalid tenant realm template " + TEMPLATE, e);
     }
   }
 
