@@ -18,7 +18,31 @@
   "clientScopes": [
     {
       "name": "ledger:read",
-      "description": "Read ledger balances and journals.",
+      "description": "Read ledger balances, statements and journals.",
+      "protocol": "openid-connect",
+      "attributes": { "include.in.token.scope": "true", "display.on.consent.screen": "false" }
+    },
+    {
+      "name": "ledger:write",
+      "description": "Open, freeze and unfreeze ledger accounts.",
+      "protocol": "openid-connect",
+      "attributes": { "include.in.token.scope": "true", "display.on.consent.screen": "false" }
+    },
+    {
+      "name": "ledger:post",
+      "description": "Post journals and place/release/capture holds.",
+      "protocol": "openid-connect",
+      "attributes": { "include.in.token.scope": "true", "display.on.consent.screen": "false" }
+    },
+    {
+      "name": "ledger:reverse",
+      "description": "Reverse posted journals (elevated; force-posts, actor audited).",
+      "protocol": "openid-connect",
+      "attributes": { "include.in.token.scope": "true", "display.on.consent.screen": "false" }
+    },
+    {
+      "name": "ledger:admin",
+      "description": "Close ledger accounts (elevated).",
       "protocol": "openid-connect",
       "attributes": { "include.in.token.scope": "true", "display.on.consent.screen": "false" }
     },
@@ -64,10 +88,16 @@
       },
       "defaultClientScopes": [
         "ledger:read",
+        "ledger:write",
+        "ledger:post",
         "account:open",
         "transfer:execute",
         "customer:register",
         "compliance:screen"
+      ],
+      "optionalClientScopes": [
+        "ledger:reverse",
+        "ledger:admin"
       ]
     }
   ]

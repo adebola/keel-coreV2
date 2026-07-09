@@ -56,6 +56,10 @@ class TenantRealmTemplateTest {
     assertThat(scopes)
         .contains(
             "ledger:read",
+            "ledger:write",
+            "ledger:post",
+            "ledger:reverse",
+            "ledger:admin",
             "account:open",
             "transfer:execute",
             "customer:register",
