@@ -14,6 +14,30 @@
         <dependency><groupId>io.factorialsystems.keel</groupId><artifactId>keel-money</artifactId></dependency>
         <dependency><groupId>io.factorialsystems.keel</groupId><artifactId>keel-events</artifactId></dependency>
         <dependency><groupId>io.factorialsystems.keel</groupId><artifactId>keel-idempotency</artifactId></dependency>
+        <!-- Type handlers (Asset, JSONB) shared with mappers (ADR-0012). -->
+        <dependency><groupId>io.factorialsystems.keel</groupId><artifactId>keel-persistence</artifactId></dependency>
+        <!-- TenantContext: tenantId stamped into the event envelope. Platform module (DAG-legal). -->
+        <dependency><groupId>io.factorialsystems.keel</groupId><artifactId>keel-security</artifactId></dependency>
+        <!-- PageResponse for the published read API (cursor pagination, ADR-0006). -->
+        <dependency><groupId>io.factorialsystems.keel</groupId><artifactId>keel-api-conventions</artifactId></dependency>
         <dependency><groupId>org.springframework</groupId><artifactId>spring-context</artifactId></dependency>
+        <!-- @Mapper interfaces + annotation SQL live in this module's internal package (ADR-0012).
+             MyBatis core only; the Spring-Boot starter + datasource are provided by the app. -->
+        <dependency><groupId>org.mybatis</groupId><artifactId>mybatis</artifactId></dependency>
+        <!-- Spring tx annotations for the posting engine (@Transactional). -->
+        <dependency><groupId>org.springframework</groupId><artifactId>spring-tx</artifactId></dependency>
+        <!-- JSON serialisation of event payloads into the event store + outbox (ADR-0008). Jackson 3 (Boot 4). -->
+        <dependency><groupId>tools.jackson.core</groupId><artifactId>jackson-databind</artifactId></dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- Property-based tests over the pure validation core (tier 1 of the invariant suite). -->
+        <dependency>
+            <groupId>net.jqwik</groupId>
+            <artifactId>jqwik</artifactId>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 </project>

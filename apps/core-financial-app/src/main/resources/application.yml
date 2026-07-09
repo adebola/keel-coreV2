@@ -7,6 +7,9 @@ spring:
     password: ${KEEL_DB_PASSWORD:keel}
   flyway:
     enabled: false                              # data plane NEVER issues DDL (ADR-0003/0010)
+  mvc:
+    problemdetails:
+      enabled: true                             # RFC 7807 for framework errors (ADR-0006)
   # No single issuer-uri: realm-per-tenant tokens are resolved against the registry.
 mybatis:
   type-handlers-package: io.factorialsystems.keel.persistence

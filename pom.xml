@@ -75,6 +75,13 @@
                 <artifactId>keycloak-admin-client</artifactId>
                 <version>${keycloak.version}</version>
             </dependency>
+            <!-- Property-based testing for the ledger invariant suite (CLAUDE.md §6):
+                 balanced journals, conservation, balance==fold, monotonic sequences. -->
+            <dependency>
+                <groupId>net.jqwik</groupId>
+                <artifactId>jqwik</artifactId>
+                <version>1.9.2</version>
+            </dependency>
             <dependency>
               <groupId>io.factorialsystems.keel</groupId>
               <artifactId>keel-money</artifactId>

@@ -12,3 +12,4 @@ ops/secrets/secrets.*.yaml
 *.age
 keys.txt
 otel-agent.jar
+.jqwik-database

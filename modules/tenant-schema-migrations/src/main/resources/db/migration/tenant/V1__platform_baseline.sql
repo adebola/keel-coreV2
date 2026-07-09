@@ -19,4 +19,4 @@ CREATE TABLE IF NOT EXISTS idempotency_keys (
     created_at   TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
--- V2__ledger.sql (ledger_account, ledger_journal, ledger_posting ...) arrives at C2.
+-- V2__ledger.sql carries the ledger core DDL (task C2).

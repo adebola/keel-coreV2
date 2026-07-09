@@ -99,10 +99,12 @@ over REST/gRPC.
 
 ## 7. Tech stack
 
-Java 21, Spring Boot 3.5, Maven (multi-module). PostgreSQL 16. **MyBatis** for all data access (ADR-0012). Flyway (control-plane only). **Keycloak** OAuth2/OIDC, realm-per-tenant (ADR-0011). Redpanda
+Java 21, Spring Boot 4.0 (Jackson 3 — `tools.jackson.*`, never `com.fasterxml.*`),
+Maven (multi-module). PostgreSQL 16. **MyBatis** for all data access (ADR-0012).
+Flyway (control-plane only). **Keycloak** OAuth2/OIDC, realm-per-tenant (ADR-0011). Redpanda
 (Kafka-compatible). OpenTelemetry -> self-hosted Grafana LGTM (Tempo/Loki/
-Prometheus/Grafana). Testcontainers + ArchUnit. Interim auth: Keycloak (ADR-0007).
-IDE: IntelliJ IDEA.
+Prometheus/Grafana). Testcontainers 2.x + ArchUnit + jqwik (ledger invariants).
+Interim auth: Keycloak (ADR-0007). IDE: IntelliJ IDEA.
 
 ## 8. Build and run
 
