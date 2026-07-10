@@ -23,30 +23,36 @@ final class JournalValidator {
   /** Validates the journal shape and returns its single asset. */
   static Asset validate(List<PostingLine> postings) {
     Objects.requireNonNull(postings, "postings");
+
     if (postings.size() < 2) {
       throw new LedgerException(
           LedgerErrorCode.JOURNAL_UNBALANCED,
           "a journal needs at least two postings",
           Map.of("legs", postings.size()));
     }
+
     Asset asset = null;
     BigInteger debits = BigInteger.ZERO;
     BigInteger credits = BigInteger.ZERO;
+
     for (PostingLine leg : postings) {
       Objects.requireNonNull(leg.accountId(), "accountId");
       Objects.requireNonNull(leg.amount(), "amount");
+
       if (leg.direction() == null) {
         throw new LedgerException(
             LedgerErrorCode.INVALID_POSTING_DIRECTION,
             "posting direction must be DEBIT or CREDIT",
             Map.of("accountId", leg.accountId()));
       }
+
       if (leg.amount().isNegative()) {
         throw new LedgerException(
             LedgerErrorCode.NEGATIVE_AMOUNT,
             "posting amounts are unsigned; direction carries the sign",
             Map.of("accountId", leg.accountId(), "amountMinor", leg.amount().minorUnits()));
       }
+
       Asset legAsset = leg.amount().asset();
       if (asset == null) {
         asset = legAsset;
@@ -56,18 +62,21 @@ final class JournalValidator {
             "a journal balances within exactly one asset; model conversions as two linked journals",
             Map.of("assets", asset.code() + "," + legAsset.code()));
       }
+
       if (leg.direction() == Direction.DEBIT) {
         debits = debits.add(leg.amount().minorUnits());
       } else {
         credits = credits.add(leg.amount().minorUnits());
       }
     }
+
     if (debits.compareTo(credits) != 0) {
       throw new LedgerException(
           LedgerErrorCode.JOURNAL_UNBALANCED,
           "total debits must equal total credits",
           Map.of("debitsMinor", debits, "creditsMinor", credits, "assetCode", asset.code()));
     }
+
     return asset;
   }
 

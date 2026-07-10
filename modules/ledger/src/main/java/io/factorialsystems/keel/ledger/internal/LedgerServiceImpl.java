@@ -99,6 +99,7 @@ class LedgerServiceImpl implements LedgerService {
             new IdempotencyKey(command.idempotencyKey()),
             RequestHashes.of(command),
             journalId.toString());
+
     if (!stored.equals(journalId.toString())) {
       return UUID.fromString(stored);
     }

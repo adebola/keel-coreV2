@@ -4,7 +4,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * ledger_journal row. Append-only: postedEventId must be known at insert time (the engine generates
+ * Ledger_journal row. Append-only: postedEventId must be known at insert time (the engine generates
  * the event id before writing the journal).
  */
 public record JournalRow(

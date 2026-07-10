@@ -4,7 +4,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * ledger_event insert holder. Mutable by necessity: the store {@code sequence} is a database
+ * Ledger_event insert holder. Mutable by necessity: the store {@code sequence} is a database
  * identity returned through JDBC generated keys into {@link #setSequence}.
  */
 public class EventRow {

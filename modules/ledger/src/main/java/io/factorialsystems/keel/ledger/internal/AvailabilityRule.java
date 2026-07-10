@@ -22,10 +22,13 @@ final class AvailabilityRule {
 
   static void check(
       UUID accountId, BigInteger postedAfter, BigInteger holdMinor, BigInteger overdraftFloor) {
+
     BigInteger availableAfter = postedAfter.subtract(holdMinor).add(overdraftFloor);
+
     if (availableAfter.signum() >= 0) {
       return;
     }
+
     Map<String, Object> details =
         Map.of(
             "accountId", accountId,
@@ -33,10 +36,12 @@ final class AvailabilityRule {
             "holdMinor", holdMinor,
             "overdraftFloorMinor", overdraftFloor,
             "shortfallMinor", availableAfter.negate());
+
     if (overdraftFloor.signum() == 0 && postedAfter.signum() < 0) {
       throw new LedgerException(
           LedgerErrorCode.OVERDRAFT_NOT_PERMITTED, "account has no overdraft permission", details);
     }
+
     throw new LedgerException(
         LedgerErrorCode.INSUFFICIENT_AVAILABLE_BALANCE, "debit exceeds available balance", details);
   }
