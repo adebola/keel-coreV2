@@ -24,9 +24,11 @@ class ApiExceptionHandler {
           case NOT_FOUND -> HttpStatus.NOT_FOUND;
           case CONFLICT -> HttpStatus.CONFLICT;
         };
+
     ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, e.getMessage());
     problem.setProperty("code", e.code().wire());
     e.details().forEach((k, v) -> problem.setProperty(k, String.valueOf(v)));
+
     return problem;
   }
 

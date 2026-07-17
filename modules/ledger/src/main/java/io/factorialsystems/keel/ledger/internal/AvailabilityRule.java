@@ -22,7 +22,6 @@ final class AvailabilityRule {
 
   static void check(
       UUID accountId, BigInteger postedAfter, BigInteger holdMinor, BigInteger overdraftFloor) {
-
     BigInteger availableAfter = postedAfter.subtract(holdMinor).add(overdraftFloor);
 
     if (availableAfter.signum() >= 0) {

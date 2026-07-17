@@ -46,12 +46,15 @@ class LedgerEventAppender {
       UUID correlationId,
       UUID causationId,
       T payload) {
+
     String payloadJson;
+
     try {
       payloadJson = json.writeValueAsString(payload);
     } catch (JacksonException e) {
       throw new IllegalStateException("failed to serialise payload for " + type, e);
     }
+
     String hash =
         Hashing.sha256Hex(
             type
@@ -65,10 +68,12 @@ class LedgerEventAppender {
                 + causationId
                 + "|"
                 + payloadJson);
+
     EventRow row =
         new EventRow(
             eventId, type, version, occurredAt, correlationId, causationId, payloadJson, hash);
     events.insert(row);
+
     EventEnvelope<T> envelope =
         new EventEnvelope<>(
             eventId,
@@ -81,6 +86,7 @@ class LedgerEventAppender {
             row.getSequence(),
             payload);
     publisher.publish(envelope);
+
     return envelope;
   }
 }

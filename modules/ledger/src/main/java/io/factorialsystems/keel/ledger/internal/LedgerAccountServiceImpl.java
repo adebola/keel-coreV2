@@ -3,12 +3,7 @@ package io.factorialsystems.keel.ledger.internal;
 import io.factorialsystems.keel.events.DomainEvent;
 import io.factorialsystems.keel.idempotency.IdempotencyKey;
 import io.factorialsystems.keel.idempotency.IdempotencyStore;
-import io.factorialsystems.keel.ledger.AccountState;
-import io.factorialsystems.keel.ledger.Direction;
-import io.factorialsystems.keel.ledger.LedgerAccount;
-import io.factorialsystems.keel.ledger.LedgerAccountService;
-import io.factorialsystems.keel.ledger.LedgerErrorCode;
-import io.factorialsystems.keel.ledger.LedgerException;
+import io.factorialsystems.keel.ledger.*;
 import io.factorialsystems.keel.ledger.command.CloseAccount;
 import io.factorialsystems.keel.ledger.command.FreezeAccount;
 import io.factorialsystems.keel.ledger.command.OpenAccount;
@@ -17,11 +12,7 @@ import io.factorialsystems.keel.ledger.event.AccountClosed;
 import io.factorialsystems.keel.ledger.event.AccountFrozen;
 import io.factorialsystems.keel.ledger.event.AccountOpened;
 import io.factorialsystems.keel.ledger.event.AccountUnfrozen;
-import io.factorialsystems.keel.ledger.internal.persistence.AccountRow;
-import io.factorialsystems.keel.ledger.internal.persistence.BalanceRow;
-import io.factorialsystems.keel.ledger.internal.persistence.LedgerAccountMapper;
-import io.factorialsystems.keel.ledger.internal.persistence.LedgerAssetMapper;
-import io.factorialsystems.keel.ledger.internal.persistence.LedgerBalanceMapper;
+import io.factorialsystems.keel.ledger.internal.persistence.*;
 import io.factorialsystems.keel.money.Asset;
 import io.factorialsystems.keel.money.AssetClass;
 import io.factorialsystems.keel.money.Money;
@@ -32,6 +23,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.context.annotation.Primary;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -41,6 +33,7 @@ import org.springframework.transaction.annotation.Transactional;
  * and outbox row in the same transaction.
  */
 @Service
+@Primary
 @Transactional
 class LedgerAccountServiceImpl implements LedgerAccountService {
 
@@ -71,6 +64,7 @@ class LedgerAccountServiceImpl implements LedgerAccountService {
     Objects.requireNonNull(command.displayNumber(), "displayNumber");
     Objects.requireNonNull(command.classification(), "classification");
     Objects.requireNonNull(command.normalSide(), "normalSide");
+
     Asset asset =
         findAsset(command.assetCode())
             .orElseThrow(
@@ -79,8 +73,10 @@ class LedgerAccountServiceImpl implements LedgerAccountService {
                         LedgerErrorCode.MISMATCHED_ASSET,
                         "unknown asset code: not in this tenant's registry",
                         Map.of("assetCode", String.valueOf(command.assetCode()))));
+
     BigInteger floor =
         command.overdraftFloorMinor() == null ? BigInteger.ZERO : command.overdraftFloorMinor();
+
     if (floor.signum() < 0) {
       throw new LedgerException(
           LedgerErrorCode.NEGATIVE_AMOUNT,
@@ -94,6 +90,7 @@ class LedgerAccountServiceImpl implements LedgerAccountService {
             new IdempotencyKey(command.idempotencyKey()),
             RequestHashes.of(command),
             accountId.toString());
+
     if (!stored.equals(accountId.toString())) {
       return UUID.fromString(stored); // replay: the account already opened under this key
     }
@@ -105,7 +102,9 @@ class LedgerAccountServiceImpl implements LedgerAccountService {
         asset.code(),
         command.normalSide().name(),
         floor);
+
     balances.insert(accountId, asset.code());
+
     append(
         accountId,
         AccountOpened.TYPE,
@@ -117,6 +116,7 @@ class LedgerAccountServiceImpl implements LedgerAccountService {
             asset.code(),
             command.normalSide().name(),
             floor));
+
     return accountId;
   }
 
@@ -162,6 +162,7 @@ class LedgerAccountServiceImpl implements LedgerAccountService {
           if (balance == null) {
             throw notOpen(command.accountId());
           }
+
           if (balance.postedMinor().signum() != 0 || balance.holdMinor().signum() != 0) {
             throw new LedgerException(
                 LedgerErrorCode.NON_ZERO_BALANCE_ON_CLOSE,
@@ -171,17 +172,21 @@ class LedgerAccountServiceImpl implements LedgerAccountService {
                     "postedMinor", balance.postedMinor(),
                     "holdMinor", balance.holdMinor()));
           }
+
           int updated =
               accounts.updateState(
                   command.accountId(), AccountState.OPEN.name(), AccountState.CLOSED.name());
+
           if (updated == 0) {
             updated =
                 accounts.updateState(
                     command.accountId(), AccountState.FROZEN.name(), AccountState.CLOSED.name());
           }
+
           if (updated == 0) {
             throw conflictForCurrentState(command.accountId());
           }
+
           append(
               command.accountId(),
               AccountClosed.TYPE,
@@ -194,9 +199,11 @@ class LedgerAccountServiceImpl implements LedgerAccountService {
   @Transactional(readOnly = true)
   public Optional<LedgerAccount> find(UUID accountId) {
     AccountRow row = accounts.findById(accountId);
+
     if (row == null) {
       return Optional.empty();
     }
+
     Asset asset = new Asset(row.assetCode(), AssetClass.valueOf(row.assetClass()), row.scale());
     return Optional.of(
         new LedgerAccount(
@@ -220,11 +227,12 @@ class LedgerAccountServiceImpl implements LedgerAccountService {
   }
 
   private void transition(UUID accountId, AccountState from, AccountState to) {
-    // Serialise against the posting engine: postings hold this row's lock while they validate
+    // Serialize against the posting engine: postings hold this row's lock while they validate
     // account state, so a state flip cannot interleave with an in-flight journal.
     if (balances.lockByAccountId(accountId) == null) {
       throw notOpen(accountId);
     }
+
     if (accounts.updateState(accountId, from.name(), to.name()) == 0) {
       throw conflictForCurrentState(accountId);
     }
@@ -236,6 +244,7 @@ class LedgerAccountServiceImpl implements LedgerAccountService {
     if (state == null) {
       return notOpen(accountId);
     }
+
     return switch (AccountState.valueOf(state)) {
       case FROZEN ->
           new LedgerException(
@@ -256,9 +265,11 @@ class LedgerAccountServiceImpl implements LedgerAccountService {
 
   private void runOnce(String idempotencyKey, String requestHash, Runnable action) {
     IdempotencyKey key = new IdempotencyKey(idempotencyKey);
+
     if (idempotency.findOutcome(key, requestHash).isPresent()) {
       return;
     }
+
     action.run();
     idempotency.record(key, requestHash, "done");
   }

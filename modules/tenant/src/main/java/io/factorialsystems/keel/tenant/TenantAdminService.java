@@ -21,6 +21,9 @@ public interface TenantAdminService {
   /** A single tenant by id, or empty if none. */
   Optional<Tenant> find(UUID tenantId);
 
+  /** A single tenant with fuller detail (issuer + timestamps) for the detail view, or empty. */
+  Optional<TenantDetail> findDetail(UUID tenantId);
+
   /**
    * A keyset page of tenants ordered by id. Pass {@code null} cursor for the first page; the
    * returned {@code nextCursor} (when {@code hasMore}) is the cursor for the next page.

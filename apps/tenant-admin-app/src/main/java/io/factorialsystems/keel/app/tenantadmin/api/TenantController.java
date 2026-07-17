@@ -4,6 +4,7 @@ import io.factorialsystems.keel.api.PageResponse;
 import io.factorialsystems.keel.api.RequestIdFilter;
 import io.factorialsystems.keel.app.tenantadmin.security.MfaPolicy;
 import io.factorialsystems.keel.app.tenantadmin.security.MfaRequiredException;
+import io.factorialsystems.keel.app.tenantadmin.stats.TenantStatsService;
 import io.factorialsystems.keel.tenant.AuditEntry;
 import io.factorialsystems.keel.tenant.AuditTrail;
 import io.factorialsystems.keel.tenant.Tenant;
@@ -52,11 +53,14 @@ class TenantController {
   private final TenantAdminService service;
   private final AuditTrail audit;
   private final MfaPolicy mfa;
+  private final TenantStatsService stats;
 
-  TenantController(TenantAdminService service, AuditTrail audit, MfaPolicy mfa) {
+  TenantController(
+      TenantAdminService service, AuditTrail audit, MfaPolicy mfa, TenantStatsService stats) {
     this.service = service;
     this.audit = audit;
     this.mfa = mfa;
+    this.stats = stats;
   }
 
   @PostMapping
@@ -86,11 +90,20 @@ class TenantController {
 
   @GetMapping("/{id}")
   @PreAuthorize("hasRole('support-readonly') and hasAuthority('SCOPE_tenant:read')")
-  TenantResponse get(@PathVariable UUID id) {
+  TenantDetailResponse get(@PathVariable UUID id) {
     return service
-        .find(id)
-        .map(TenantResponse::from)
+        .findDetail(id)
+        .map(TenantDetailResponse::from)
         .orElseThrow(() -> new TenantNotFoundException(id));
+  }
+
+  /** Vital stats: open ledger accounts (event-sourced projection) and Keycloak realm users. */
+  @GetMapping("/{id}/stats")
+  @PreAuthorize("hasRole('support-readonly') and hasAuthority('SCOPE_tenant:read')")
+  TenantStatsResponse stats(@PathVariable UUID id) {
+    // 404 if the tenant does not exist, so the caller distinguishes "no tenant" from "zero stats".
+    service.find(id).orElseThrow(() -> new TenantNotFoundException(id));
+    return TenantStatsResponse.from(stats.forTenant(id));
   }
 
   @GetMapping

@@ -2,46 +2,17 @@ package io.factorialsystems.keel.ledger.internal;
 
 import io.factorialsystems.keel.idempotency.IdempotencyKey;
 import io.factorialsystems.keel.idempotency.IdempotencyStore;
-import io.factorialsystems.keel.ledger.AccountState;
-import io.factorialsystems.keel.ledger.Direction;
-import io.factorialsystems.keel.ledger.LedgerErrorCode;
-import io.factorialsystems.keel.ledger.LedgerException;
-import io.factorialsystems.keel.ledger.LedgerService;
-import io.factorialsystems.keel.ledger.PostingLine;
-import io.factorialsystems.keel.ledger.command.CaptureHold;
-import io.factorialsystems.keel.ledger.command.PlaceHold;
-import io.factorialsystems.keel.ledger.command.PostJournal;
-import io.factorialsystems.keel.ledger.command.ReleaseHold;
-import io.factorialsystems.keel.ledger.command.ReverseJournal;
-import io.factorialsystems.keel.ledger.event.HoldCaptured;
-import io.factorialsystems.keel.ledger.event.HoldPlaced;
-import io.factorialsystems.keel.ledger.event.HoldReleased;
-import io.factorialsystems.keel.ledger.event.JournalPosted;
-import io.factorialsystems.keel.ledger.event.JournalReversed;
-import io.factorialsystems.keel.ledger.event.PostingLeg;
-import io.factorialsystems.keel.ledger.internal.persistence.AccountRow;
-import io.factorialsystems.keel.ledger.internal.persistence.BalanceRow;
-import io.factorialsystems.keel.ledger.internal.persistence.HoldRow;
-import io.factorialsystems.keel.ledger.internal.persistence.JournalRow;
-import io.factorialsystems.keel.ledger.internal.persistence.LedgerAccountMapper;
-import io.factorialsystems.keel.ledger.internal.persistence.LedgerAssetMapper;
-import io.factorialsystems.keel.ledger.internal.persistence.LedgerBalanceMapper;
-import io.factorialsystems.keel.ledger.internal.persistence.LedgerHoldMapper;
-import io.factorialsystems.keel.ledger.internal.persistence.LedgerJournalMapper;
-import io.factorialsystems.keel.ledger.internal.persistence.LedgerPostingMapper;
-import io.factorialsystems.keel.ledger.internal.persistence.PostingRow;
+import io.factorialsystems.keel.ledger.*;
+import io.factorialsystems.keel.ledger.command.*;
+import io.factorialsystems.keel.ledger.event.*;
+import io.factorialsystems.keel.ledger.internal.persistence.*;
 import io.factorialsystems.keel.money.Asset;
 import io.factorialsystems.keel.money.AssetClass;
 import io.factorialsystems.keel.money.Money;
 import java.math.BigInteger;
 import java.time.Clock;
 import java.time.Instant;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.UUID;
+import java.util.*;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -130,6 +101,7 @@ class LedgerServiceImpl implements LedgerService {
         correlationId,
         null,
         new JournalPosted(journalId, correlationId, command.description(), legs));
+
     return journalId;
   }
 
@@ -143,6 +115,7 @@ class LedgerServiceImpl implements LedgerService {
             new IdempotencyKey(command.idempotencyKey()),
             RequestHashes.of(command),
             reversalId.toString());
+
     if (!stored.equals(reversalId.toString())) {
       return UUID.fromString(stored);
     }
@@ -154,6 +127,7 @@ class LedgerServiceImpl implements LedgerService {
           "no such journal",
           Map.of("journalId", command.journalId()));
     }
+
     if (journals.findReversalOf(original.journalId()) != null) {
       throw alreadyReversed(original.journalId());
     }
@@ -195,6 +169,7 @@ class LedgerServiceImpl implements LedgerService {
       // Lost the race on the partial unique index over (reverses): someone else reversed first.
       throw alreadyReversed(original.journalId());
     }
+
     appender.append(
         reversedEventId,
         JournalReversed.TYPE,
@@ -231,6 +206,7 @@ class LedgerServiceImpl implements LedgerService {
             new IdempotencyKey(command.idempotencyKey()),
             RequestHashes.of(command),
             holdId.toString());
+
     if (!stored.equals(holdId.toString())) {
       return UUID.fromString(stored);
     }
@@ -245,6 +221,7 @@ class LedgerServiceImpl implements LedgerService {
               "accountAsset", w.account.assetCode(),
               "holdAsset", command.amount().asset().code()));
     }
+
     // A hold reduces availability without touching posted balance (FR-2.6.1).
     AvailabilityRule.check(
         command.accountId(),
@@ -264,6 +241,7 @@ class LedgerServiceImpl implements LedgerService {
             command.reason(),
             correlationId,
             placedAt));
+
     balances.applyHoldDelta(command.accountId(), command.amount().minorUnits());
     appender.append(
         UUID.randomUUID(),
@@ -279,6 +257,7 @@ class LedgerServiceImpl implements LedgerService {
             command.amount().asset().code(),
             command.reason(),
             correlationId));
+
     return holdId;
   }
 
@@ -295,11 +274,13 @@ class LedgerServiceImpl implements LedgerService {
       throw new LedgerException(
           LedgerErrorCode.HOLD_NOT_FOUND, "no such hold", Map.of("holdId", command.holdId()));
     }
+
     // Lock order everywhere: balance row first, then the hold row.
     lockAccount(hold.accountId(), true);
     if (holds.markReleased(command.holdId()) == 0) {
       throw holdConflict(command.holdId());
     }
+
     balances.applyHoldDelta(hold.accountId(), hold.amountMinor().negate());
     appender.append(
         UUID.randomUUID(),
@@ -499,6 +480,7 @@ class LedgerServiceImpl implements LedgerService {
     //    (deterministic lock order = no deadlocks; an IN-list FOR UPDATE locks in plan order).
     List<UUID> accountIds =
         journalLegs.stream().map(PostingLine::accountId).distinct().sorted().toList();
+
     Map<UUID, AccountWork> work = new LinkedHashMap<>();
     for (UUID accountId : accountIds) {
       BalanceRow balance = balances.lockByAccountId(accountId);
@@ -521,6 +503,7 @@ class LedgerServiceImpl implements LedgerService {
             "account is closed",
             Map.of("accountId", w.account.accountId()));
       }
+
       if (state == AccountState.FROZEN && !allowFrozen) {
         throw new LedgerException(
             LedgerErrorCode.ACCOUNT_FROZEN,
@@ -528,6 +511,7 @@ class LedgerServiceImpl implements LedgerService {
             Map.of("accountId", w.account.accountId()));
       }
     }
+
     for (PostingLine leg : journalLegs) {
       AccountRow account = work.get(leg.accountId()).account;
       if (!account.assetCode().equals(leg.amount().asset().code())) {
@@ -598,9 +582,11 @@ class LedgerServiceImpl implements LedgerService {
             description,
             postedAt,
             journalHash(journalId, correlationId, reverses, postedAt, eventLegs)));
+
     for (PostingRow row : rows) {
       postings.insert(row);
     }
+
     for (AccountWork w : work.values()) {
       balances.applyPosting(w.account.accountId(), w.running, w.sequence);
     }
@@ -626,6 +612,7 @@ class LedgerServiceImpl implements LedgerService {
                         + ","
                         + l.balanceAfterMinor())
             .collect(Collectors.joining(";"));
+
     return Hashing.sha256Hex(
         journalId + "|" + correlationId + "|" + reverses + "|" + postedAt + "|" + canonicalLegs);
   }

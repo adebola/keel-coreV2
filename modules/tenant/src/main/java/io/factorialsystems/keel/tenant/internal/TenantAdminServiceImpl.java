@@ -5,6 +5,7 @@ import io.factorialsystems.keel.idempotency.IdempotencyKey;
 import io.factorialsystems.keel.idempotency.IdempotencyStore;
 import io.factorialsystems.keel.tenant.Tenant;
 import io.factorialsystems.keel.tenant.TenantAdminService;
+import io.factorialsystems.keel.tenant.TenantDetail;
 import io.factorialsystems.keel.tenant.command.CloseTenant;
 import io.factorialsystems.keel.tenant.command.CreateTenant;
 import io.factorialsystems.keel.tenant.command.ResumeTenant;
@@ -85,6 +86,11 @@ class TenantAdminServiceImpl implements TenantAdminService {
   }
 
   @Override
+  public Optional<TenantDetail> findDetail(UUID tenantId) {
+    return Optional.ofNullable(tenants.findById(tenantId)).map(TenantAdminServiceImpl::toDetail);
+  }
+
+  @Override
   public PageResponse<Tenant> list(UUID cursor, int limit) {
     int pageSize = Math.clamp(limit, 1, MAX_PAGE);
     // Fetch one extra row to know whether a further page exists without a second query.
@@ -98,6 +104,17 @@ class TenantAdminServiceImpl implements TenantAdminService {
 
   private static Tenant toTenant(TenantRow row) {
     return new Tenant(row.tenantId(), row.name(), row.schemaName(), row.state());
+  }
+
+  private static TenantDetail toDetail(TenantRow row) {
+    return new TenantDetail(
+        row.tenantId(),
+        row.name(),
+        row.schemaName(),
+        row.state(),
+        row.issuerUri(),
+        row.createdAt(),
+        row.updatedAt());
   }
 
   /** Run a void state change once per idempotency key; a replay is a no-op. */

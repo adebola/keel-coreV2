@@ -174,17 +174,53 @@ class TenantApiIT extends AbstractTenantAdminIT {
   // --- reads -----------------------------------------------------------------
 
   @Test
-  void get_returns_200_for_known_tenant_and_404_for_unknown() throws Exception {
+  void get_returns_detail_with_realm_and_timestamps_and_404_for_unknown() throws Exception {
     UUID id = provisionTenant("Readable Co");
 
     mvc.perform(get("/v1/tenants/{id}", id).with(readonly()))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.id").value(id.toString()))
-        .andExpect(jsonPath("$.state").value("ACTIVE"));
+        .andExpect(jsonPath("$.state").value("ACTIVE"))
+        .andExpect(jsonPath("$.realmName").value("tenant-" + id))
+        .andExpect(jsonPath("$.createdAt").exists())
+        .andExpect(jsonPath("$.updatedAt").exists());
 
     mvc.perform(get("/v1/tenants/{id}", UUID.randomUUID()).with(readonly()))
         .andExpect(status().isNotFound())
         .andExpect(jsonPath("$.title").exists()); // RFC 7807 problem+json
+  }
+
+  @Test
+  void stats_returns_open_account_count_and_null_user_count_under_stub_realm() throws Exception {
+    UUID id = provisionTenant("Stats Co");
+    // Seed the ledger-account projection: two open, one closed.
+    seedAccount(id, false);
+    seedAccount(id, false);
+    seedAccount(id, true);
+
+    mvc.perform(get("/v1/tenants/{id}/stats", id).with(readonly()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.openAccounts").value(2))
+        .andExpect(jsonPath("$.realmUsers").doesNotExist()); // null under stub-realm
+
+    mvc.perform(get("/v1/tenants/{id}/stats", UUID.randomUUID()).with(readonly()))
+        .andExpect(status().isNotFound())
+        .andExpect(jsonPath("$.title").exists());
+  }
+
+  @Test
+  void stats_requires_read_scope() throws Exception {
+    UUID id = provisionTenant("Guarded Co");
+    mvc.perform(get("/v1/tenants/{id}/stats", id)) // no token
+        .andExpect(status().isUnauthorized());
+  }
+
+  private void seedAccount(UUID tenantId, boolean closed) {
+    jdbc.update(
+        "INSERT INTO catalog.tenant_ledger_account (tenant_id, account_id, closed) VALUES (?, ?, ?)",
+        tenantId,
+        UUID.randomUUID(),
+        closed);
   }
 
   @Test

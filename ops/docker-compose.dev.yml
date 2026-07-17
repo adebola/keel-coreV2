@@ -18,8 +18,24 @@
 # everything exports OTLP, that move requires no re-instrumentation.
 
 name: keel
-
 services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: keel
+      POSTGRES_USER: keel
+      POSTGRES_PASSWORD: keel
+    ports: [ "5432:5432" ]
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U keel" ]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      # Creates the `keycloak` database on first init (empty volume only).
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+
   redpanda:
     image: docker.redpanda.com/redpandadata/redpanda:v24.2.7
     command:
@@ -87,9 +103,11 @@ services:
       # ephemeral embedded H2). The `keycloak` DB is created by ops/postgres/init.
       KC_DB: postgres
       KC_DB_URL: jdbc:postgresql://host.docker.internal:5432/keycloak
-      KC_DB_USERNAME: postgres
-      KC_DB_PASSWORD: password
+      KC_DB_USERNAME: keel
+      KC_DB_PASSWORD: keel
     ports: [ "8088:8080" ]
+    depends_on:
+      postgres: { condition: service_healthy }
     volumes:
       - ./keycloak/import:/opt/keycloak/data/import:ro
       # Custom login theme(s); start-dev disables theme caching so edits hot-reload.

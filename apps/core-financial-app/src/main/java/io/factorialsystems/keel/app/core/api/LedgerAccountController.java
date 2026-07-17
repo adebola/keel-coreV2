@@ -1,11 +1,7 @@
 package io.factorialsystems.keel.app.core.api;
 
 import io.factorialsystems.keel.api.PageResponse;
-import io.factorialsystems.keel.app.core.api.LedgerDtos.AccountResponse;
-import io.factorialsystems.keel.app.core.api.LedgerDtos.BalanceResponse;
-import io.factorialsystems.keel.app.core.api.LedgerDtos.OpenAccountRequest;
-import io.factorialsystems.keel.app.core.api.LedgerDtos.ReasonRequest;
-import io.factorialsystems.keel.app.core.api.LedgerDtos.StatementLineResponse;
+import io.factorialsystems.keel.app.core.api.LedgerDtos.*;
 import io.factorialsystems.keel.ledger.LedgerAccountService;
 import io.factorialsystems.keel.ledger.LedgerQueryService;
 import io.factorialsystems.keel.ledger.StatementLine;
@@ -19,14 +15,7 @@ import java.time.Instant;
 import java.util.UUID;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 /**
  * Ledger account lifecycle + read surface (FR-2.11). Writes carry an Idempotency-Key; scopes are
@@ -49,6 +38,7 @@ class LedgerAccountController {
   ResponseEntity<AccountResponse> open(
       @RequestHeader("Idempotency-Key") String idempotencyKey,
       @Valid @RequestBody OpenAccountRequest request) {
+
     UUID accountId =
         accounts.open(
             new OpenAccount(
@@ -58,6 +48,7 @@ class LedgerAccountController {
                 request.assetCode(),
                 request.normalSide(),
                 request.overdraftFloorMinor()));
+
     AccountResponse body = AccountResponse.from(accounts.find(accountId).orElseThrow());
     return ResponseEntity.created(URI.create("/v1/ledger/accounts/" + accountId)).body(body);
   }
