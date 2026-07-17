@@ -121,7 +121,7 @@ class TenantProvisioner {
 
       // 3. REALM_CREATE - per-tenant Keycloak realm (reconciles if it exists); returns the issuer
       // URI.
-      String issuerUri = realmProvisioner.createRealm(tenantId.toString());
+      String issuerUri = realmProvisioner.createRealm(tenantId.toString(), command.name());
       tx.executeWithoutResult(
           s -> recordStep(tenantId, Step.REALM_CREATE, JobStatus.COMPLETED, null));
 

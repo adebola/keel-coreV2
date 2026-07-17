@@ -16,16 +16,41 @@ class TenantRealmTemplateTest {
 
   @Test
   void forTenant_names_and_enables_the_realm() {
-    RealmRepresentation realm = template.forTenant("tenant-abc");
+    RealmRepresentation realm = template.forTenant("tenant-abc", "Abacus MFB");
 
     assertThat(realm.getRealm()).isEqualTo("tenant-abc");
     assertThat(realm.isEnabled()).isTrue();
   }
 
   @Test
+  void sets_a_readable_display_name_from_the_organisation_name() {
+    // The realm name stays the opaque tenant-<id>; the display name is the human-readable org name
+    // shown in the admin console and (via displayNameHtml) on the tenant's login page.
+    RealmRepresentation realm = template.forTenant("tenant-abc", "Abacus MFB");
+
+    assertThat(realm.getDisplayName()).isEqualTo("Abacus MFB");
+    assertThat(realm.getDisplayNameHtml()).isEqualTo("Abacus MFB");
+  }
+
+  @Test
+  void html_escapes_the_display_name_for_the_login_page() {
+    RealmRepresentation realm = template.forTenant("tenant-x", "A&B <Holdings>");
+
+    assertThat(realm.getDisplayName()).isEqualTo("A&B <Holdings>");
+    assertThat(realm.getDisplayNameHtml()).isEqualTo("A&amp;B &lt;Holdings&gt;");
+  }
+
+  @Test
+  void falls_back_to_the_realm_name_when_the_display_name_is_blank() {
+    RealmRepresentation realm = template.forTenant("tenant-x", "  ");
+
+    assertThat(realm.getDisplayName()).isEqualTo("tenant-x");
+  }
+
+  @Test
   void defines_the_four_default_tenant_roles() {
     List<String> roles =
-        template.forTenant("tenant-abc").getRoles().getRealm().stream()
+        template.forTenant("tenant-abc", "Abacus MFB").getRoles().getRealm().stream()
             .map(RoleRepresentation::getName)
             .toList();
 
@@ -36,7 +61,7 @@ class TenantRealmTemplateTest {
   @Test
   void defines_a_confidential_service_account_api_client_with_pkce() {
     ClientRepresentation api =
-        template.forTenant("tenant-abc").getClients().stream()
+        template.forTenant("tenant-abc", "Abacus MFB").getClients().stream()
             .filter(c -> "tenant-api".equals(c.getClientId()))
             .findFirst()
             .orElseThrow();
@@ -49,7 +74,7 @@ class TenantRealmTemplateTest {
   @Test
   void defines_the_capability_client_scopes() {
     List<String> scopes =
-        template.forTenant("tenant-abc").getClientScopes().stream()
+        template.forTenant("tenant-abc", "Abacus MFB").getClientScopes().stream()
             .map(ClientScopeRepresentation::getName)
             .toList();
 
@@ -73,8 +98,8 @@ class TenantRealmTemplateTest {
 
   @Test
   void returns_an_independent_copy_per_call() {
-    RealmRepresentation a = template.forTenant("tenant-a");
-    RealmRepresentation b = template.forTenant("tenant-b");
+    RealmRepresentation a = template.forTenant("tenant-a", "Org A");
+    RealmRepresentation b = template.forTenant("tenant-b", "Org B");
 
     assertThat(a.getRealm()).isEqualTo("tenant-a");
     assertThat(b.getRealm()).isEqualTo("tenant-b");

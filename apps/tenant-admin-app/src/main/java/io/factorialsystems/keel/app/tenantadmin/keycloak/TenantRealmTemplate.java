@@ -37,20 +37,37 @@ public class TenantRealmTemplate {
   }
 
   /**
-   * A fresh realm representation named {@code realmName}, enabled, and stamped with the template
-   * version. Mutating the returned object never affects a later call.
+   * A fresh realm representation for a tenant: the opaque {@code realmName} (tenant-&lt;id&gt;)
+   * stays the realm identity, while {@code displayName} — the organisation's name — becomes the
+   * human-readable label shown in the admin console and, HTML-escaped, on the tenant's login page.
+   * Falls back to the realm name if the display name is blank. Enabled and stamped with the
+   * template version. Mutating the returned object never affects a later call.
    */
-  public RealmRepresentation forTenant(String realmName) {
+  public RealmRepresentation forTenant(String realmName, String displayName) {
     RealmRepresentation realm = parse();
     realm.setRealm(realmName);
     realm.setEnabled(true);
-    realm.setDisplayName(realmName);
+
+    String readable =
+        (displayName == null || displayName.isBlank()) ? realmName : displayName.strip();
+    realm.setDisplayName(readable);
+    // displayNameHtml is rendered as raw HTML by the login theme; escape the org-supplied name.
+    realm.setDisplayNameHtml(escapeHtml(readable));
 
     Map<String, String> attributes =
         realm.getAttributes() == null ? new HashMap<>() : realm.getAttributes();
     attributes.put(VERSION_ATTRIBUTE, VERSION);
     realm.setAttributes(attributes);
     return realm;
+  }
+
+  private static String escapeHtml(String value) {
+    return value
+        .replace("&", "&amp;")
+        .replace("<", "&lt;")
+        .replace(">", "&gt;")
+        .replace("\"", "&quot;")
+        .replace("'", "&#39;");
   }
 
   public String version() {

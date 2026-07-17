@@ -43,12 +43,14 @@ class KeycloakRealmProvisionerTest {
   void createRealm_creates_from_template_when_absent_and_returns_issuer() {
     when(realmResource.toRepresentation()).thenThrow(new NotFoundException());
 
-    String issuer = provisioner.createRealm("abc-123");
+    String issuer = provisioner.createRealm("abc-123", "Abacus MFB");
 
     ArgumentCaptor<RealmRepresentation> created =
         ArgumentCaptor.forClass(RealmRepresentation.class);
     verify(realms).create(created.capture());
     assertThat(created.getValue().getRealm()).isEqualTo("tenant-abc-123");
+    // The opaque realm id stays derived from the tenant id; the org name is the readable label.
+    assertThat(created.getValue().getDisplayName()).isEqualTo("Abacus MFB");
     assertThat(issuer).isEqualTo(BASE + "/realms/tenant-abc-123");
   }
 
@@ -56,7 +58,7 @@ class KeycloakRealmProvisionerTest {
   void createRealm_is_idempotent_and_reconciles_when_the_realm_exists() {
     when(realmResource.toRepresentation()).thenReturn(new RealmRepresentation());
 
-    String issuer = provisioner.createRealm("abc-123");
+    String issuer = provisioner.createRealm("abc-123", "Abacus MFB");
 
     verify(realms, never()).create(any());
     verify(realmResource).update(any(RealmRepresentation.class));

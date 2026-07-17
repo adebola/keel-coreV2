@@ -49,7 +49,8 @@ class TenantProvisioningCompensationIT extends AbstractTenantAdminIT {
 
   @Test
   void failed_provision_is_compensated() {
-    when(realmProvisioner.createRealm(anyString())).thenThrow(new RuntimeException("realm down"));
+    when(realmProvisioner.createRealm(anyString(), anyString()))
+        .thenThrow(new RuntimeException("realm down"));
 
     assertThatThrownBy(() -> service.create(new CreateTenant("idem-fail", "Doomed Co")))
         .isInstanceOf(TenantProvisioningException.class);
@@ -86,14 +87,16 @@ class TenantProvisioningCompensationIT extends AbstractTenantAdminIT {
   void retrying_a_failed_provision_with_the_same_key_finishes_it_without_duplicating() {
     // First attempt fails at the realm step. (do* style: re-stubbing a throwing method with when()
     // would invoke it and throw during setup.)
-    doThrow(new RuntimeException("realm down")).when(realmProvisioner).createRealm(anyString());
+    doThrow(new RuntimeException("realm down"))
+        .when(realmProvisioner)
+        .createRealm(anyString(), anyString());
     assertThatThrownBy(() -> service.create(new CreateTenant("idem-retry", "Retry Co")))
         .isInstanceOf(TenantProvisioningException.class);
 
     // The realm comes back; retry with the SAME idempotency key.
     doReturn("http://localhost:8088/realms/tenant-x")
         .when(realmProvisioner)
-        .createRealm(anyString());
+        .createRealm(anyString(), anyString());
     var tenantId = service.create(new CreateTenant("idem-retry", "Retry Co"));
 
     Integer rows =

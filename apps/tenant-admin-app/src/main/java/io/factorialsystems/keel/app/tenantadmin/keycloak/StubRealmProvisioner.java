@@ -16,7 +16,8 @@ import org.springframework.stereotype.Component;
 public class StubRealmProvisioner implements RealmProvisioner {
 
   @Override
-  public String createRealm(String tenantId) {
+  public String createRealm(String tenantId, String displayName) {
+    // Stub: no real realm, so the display name is irrelevant here.
     return "http://localhost:8088/realms/tenant-" + tenantId;
   }
 

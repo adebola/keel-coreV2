@@ -30,15 +30,15 @@ public class KeycloakRealmProvisioner implements RealmProvisioner {
   }
 
   @Override
-  public String createRealm(String tenantId) {
+  public String createRealm(String tenantId, String displayName) {
     String realmName = realmName(tenantId);
     if (realmExists(realmName)) {
       log.info(
           "realm {} already exists - reconciling from template {}", realmName, template.version());
-      admin.realm(realmName).update(template.forTenant(realmName));
+      admin.realm(realmName).update(template.forTenant(realmName, displayName));
     } else {
       log.info("creating realm {} from template {}", realmName, template.version());
-      admin.realms().create(template.forTenant(realmName));
+      admin.realms().create(template.forTenant(realmName, displayName));
     }
     return issuerUri(realmName);
   }
