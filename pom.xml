@@ -19,7 +19,7 @@
         <archunit.version>1.3.0</archunit.version>
         <!-- Testcontainers is managed by the Spring Boot BOM (2.x); no explicit pin. -->
         <!-- Keycloak admin client - not in the Spring Boot BOM; align with the KC 26.x server image. -->
-        <keycloak.version>26.0.4</keycloak.version>
+        <keycloak.version>26.0.12</keycloak.version>
     </properties>
 
     <modules>
